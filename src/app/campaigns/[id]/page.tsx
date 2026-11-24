@@ -83,7 +83,7 @@ function Campaign() {
           <div className="min-w-0 flex-1 basis-72">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="font-display text-h1">{campaign.title}</h1>
-              <CampaignStatusPill status={campaign.status} />
+              <CampaignStatusPill status={campaign.status} applicationsClosed={campaign.applicationsClosed} />
             </div>
             <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-muted">
               {brand ? <Link href={`/brands/${brand._id}`} className="font-semibold text-violet-pressed hover:underline">{brand.name}</Link> : <span>Deleted account</span>}

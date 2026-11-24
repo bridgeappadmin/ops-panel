@@ -22,7 +22,7 @@ export default function CampaignsPage() {
           { header: 'Title', cell: (r) => <span className="font-semibold">{r.title}</span> },
           { header: 'Brand', cell: (r) => r.brand?.name ?? 'Deleted account' },
           { header: 'Applications', align: 'right', cell: (r) => r.applications },
-          { header: 'Status', cell: (r) => <CampaignStatusPill status={r.status} /> },
+          { header: 'Status', cell: (r) => <CampaignStatusPill status={r.status} applicationsClosed={r.applicationsClosed} /> },
           { header: 'Created', cell: (r) => <span className="whitespace-nowrap text-ink-muted">{formatIstDateTime(r.createdAt)}</span> },
         ]}
       />
