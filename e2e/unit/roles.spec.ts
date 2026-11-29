@@ -18,3 +18,9 @@ test('canOpen follows the level', () => {
 test('Admin sees every section', () => {
   for (const s of SECTIONS) expect(s.roles, s.href).toContain('superadmin');
 });
+
+test('Scouts is open to Admin and Intern, not Operations', () => {
+  expect(canOpen('superadmin', '/scouts/abc')).toBe(true);
+  expect(canOpen('intern', '/scouts')).toBe(true);
+  expect(canOpen('ops', '/scouts')).toBe(false);
+});

@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { AccountCard } from '@/components/AccountCard';
 import { AppShell } from '@/components/AppShell';
+import { BrandScoutCard } from '@/components/BrandScoutCard';
 import { CampaignStatusPill } from '@/components/CampaignStatusPill';
 import { History, Reports } from '@/components/History';
 import { Card, Skeleton, Stats } from '@/components/ui';
@@ -82,6 +83,7 @@ function Brand() {
               <p className="mt-3 whitespace-pre-wrap text-ink-muted">{brand.bio}</p>
             </Card>
           ) : null}
+          <BrandScoutCard brandId={id} />
           <History rows={history} />
         </div>
       </div>

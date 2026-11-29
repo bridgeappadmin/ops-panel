@@ -11,7 +11,7 @@ import { Avatar, Card, Icon, LogoLockup, type IconName } from './ui';
 const ICON: Record<string, IconName> = {
   '/dashboard': 'dashboard', '/creators': 'users', '/brands': 'store', '/campaigns': 'megaphone', '/jobs': 'briefcase',
   '/moderation': 'shield', '/tickets': 'message', '/offers': 'tag', '/vouchers': 'ticket', '/reports': 'chart',
-  '/settings': 'sliders', '/notifications': 'send', '/team': 'idCard',
+  '/settings': 'sliders', '/notifications': 'send', '/team': 'idCard', '/scouts': 'compass',
 };
 
 // Tells the server so the token stops working now, not in 24 h (OPS-4), and signs out here whatever it answers.

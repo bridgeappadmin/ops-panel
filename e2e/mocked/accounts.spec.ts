@@ -84,7 +84,9 @@ test('admin adjusts Connects: the reason field is labeled "Shown to the creator"
 test('suspend needs a reason, and an account held by a report shows "Suspended by a user report — lift it from Moderation"', async ({ page }) => {
   const calls = await mockApi(page, {
     'GET /admin/accounts/brands/b1': () => brand(),
+    'GET /admin/brands/b1/scout': () => ok({ scout: null, attribution: null, history: [] }),
     'GET /admin/accounts/brands/b2': () => brand({ _id: 'b2', name: 'Cafe Red', moderationSuspended: true }, { admin: null, reportId: 'r1' }),
+    'GET /admin/brands/b2/scout': () => ok({ scout: null, attribution: null, history: [] }),
   });
   await signIn(page);
   await page.goto('/brands/b1');
@@ -102,8 +104,10 @@ test('unsuspend says whether a report suspension is still in force', async ({ pa
   await mockApi(page, {
     'GET /admin/accounts/brands/b1': () => brand({ moderationSuspended: true }, byAdmin),
     'POST /admin/accounts/brands/b1/unsuspend': () => ok({ stillSuspendedByReport: true }),
+    'GET /admin/brands/b1/scout': () => ok({ scout: null, attribution: null, history: [] }),
     'GET /admin/accounts/brands/b2': () => brand({ _id: 'b2', moderationSuspended: true }, byAdmin),
     'POST /admin/accounts/brands/b2/unsuspend': () => ok({ stillSuspendedByReport: false }),
+    'GET /admin/brands/b2/scout': () => ok({ scout: null, attribution: null, history: [] }),
   });
   await signIn(page);
   for (const [id, text] of [['b1', 'Panel suspension lifted; a report suspension is still in force'], ['b2', 'Account unsuspended']]) {

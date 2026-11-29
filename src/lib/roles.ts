@@ -10,6 +10,7 @@ export const SECTIONS: Section[] = [
   { href: '/dashboard', label: 'Dashboard', group: 'Overview', roles: [A] },
   { href: '/creators', label: 'Creators', group: 'People', roles: [A, I] },
   { href: '/brands', label: 'Brands', group: 'People', roles: [A, I] },
+  { href: '/scouts', label: 'Scouts', group: 'People', roles: [A, I] },
   { href: '/campaigns', label: 'Campaigns', group: 'Marketplace', roles: [A, I] },
   { href: '/jobs', label: 'Jobs', group: 'Marketplace', roles: [A, I] },
   { href: '/moderation', label: 'Moderation', group: 'Trust and safety', roles: [A, I] },

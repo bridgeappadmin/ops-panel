@@ -254,3 +254,32 @@ export interface Stats {
   openTickets: number;
   pendingReports: number;
 }
+
+// ---- Scouts (field team) ----
+export type ScoutStatus = 'active' | 'disabled';
+/** How far a scout's brands got. `deleted` brands are counted apart and kept out of the rest. */
+export interface ScoutCounts { signedUp: number; onboarded: number; firstCampaign: number; firstJob: number; deleted: number }
+export interface Scout { _id: string; name: string; phone: string; email: string | null; city: string | null; code: string; status: ScoutStatus; createdAt: string }
+export interface ScoutWithCounts extends Scout { counts: ScoutCounts }
+export interface ScoutListResponse { scouts: ScoutWithCounts[]; month: string | null }
+export interface ScoutResponse { scout: ScoutWithCounts; month: string | null }
+export interface CreateScoutInput { name: string; phone: string; email?: string; city?: string }
+export interface UpdateScoutInput { name?: string; phone?: string; email?: string | null; city?: string | null; status?: ScoutStatus }
+export type ScoutSource = 'onboarding' | 'settings' | 'ops';
+export interface ScoutBrandRow {
+  _id: string; name?: string; username?: string; city?: string; phoneNumber?: string;
+  onboardingComplete?: boolean; deletedAccount?: boolean; createdAt: string;
+  attributedAt: string; source: ScoutSource; hasCampaign: boolean; hasJob: boolean;
+}
+export interface ScoutBrandsPage { brands: ScoutBrandRow[]; total: number; page: number; limit: number }
+export interface ScoutChange {
+  _id: string; createdAt: string; reason?: string;
+  fromScoutId: { _id: string; name: string; code: string } | null;
+  toScoutId: { _id: string; name: string; code: string } | null;
+  adminId: { _id: string; name: string } | null;
+}
+export interface BrandScoutResponse {
+  scout: Scout | null;
+  attribution: { code: string; source: ScoutSource; attributedAt: string } | null;
+  history: ScoutChange[];
+}
