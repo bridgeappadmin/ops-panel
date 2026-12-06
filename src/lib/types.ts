@@ -230,8 +230,19 @@ export interface ConnectsConfig {
   applicationCost: number; applicationCostFirst: number; applicationCostFirstCount: number; signupGrant: number;
   instagramGrant: number; youtubeGrant: number; monthlyRefill: number; balanceCeiling: number;
 }
+/** `GET /admin/settings/profile-photo`: when on, onboarding cannot finish without a profile photo or brand logo. */
+export type ProfilePhotoPrompt = 'off' | 'soft' | 'hard';
+export interface ProfilePhotoPolicy {
+  enforceOnboarding: boolean;
+  /** Onboarded accounts without a picture: off, soft (once a day, can be put off) or hard (until they add one). */
+  existingUsersPrompt: ProfilePhotoPrompt;
+  /** ISO date shown in the soft prompt ("required from …"), or null. */
+  hardFrom: string | null;
+  /** Applying (creators) and publishing or reopening campaigns (brands) need a picture. */
+  requireForActions: boolean;
+}
 export interface Niche { _id: string; name: string }
-export type BroadcastAudience = 'everyone' | 'creators' | 'brands';
+export type BroadcastAudience = 'everyone' | 'creators' | 'brands' | 'creatorsWithoutPhoto' | 'brandsWithoutPhoto';
 export type BroadcastStatus = 'queued' | 'sending' | 'sent' | 'failed';
 /** `GET /admin/broadcasts`. `admin` is null when the sender is deleted. */
 export interface BroadcastRow {

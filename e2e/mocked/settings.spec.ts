@@ -1,11 +1,13 @@
 import { expect, fail, mockApi, ok, signIn, test } from './helpers';
 
+const photoPolicy = { enforceOnboarding: false, existingUsersPrompt: 'off', hardFrom: null, requireForActions: false };
 const config = { applicationCost: 2, applicationCostFirst: 1, applicationCostFirstCount: 3, signupGrant: 10, instagramGrant: 5, youtubeGrant: 5, monthlyRefill: 4, balanceCeiling: 100 };
 
 test('saves only changed Connects fields', async ({ page }) => {
   const calls = await mockApi(page, {
     'GET /admin/settings/connects': () => ok({ config }),
     'PATCH /admin/settings/connects': (r) => ok({ config: { ...config, ...(r.postDataJSON() as object) } }),
+    'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
     'GET /admin/niches': () => ok({ niches: [] }),
   });
   await signIn(page);
@@ -21,6 +23,7 @@ test('shows the fixed copy, inline server refusals and blocks out-of-range value
   await mockApi(page, {
     'GET /admin/settings/connects': () => ok({ config }),
     'PATCH /admin/settings/connects': () => fail(422, 'signupGrant is too high'),
+    'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
     'GET /admin/niches': () => ok({ niches: [] }),
   });
   await signIn(page);
@@ -38,6 +41,7 @@ test('niche add, rename and remove call the right endpoints', async ({ page }) =
   let niches = [{ _id: 'n1', name: 'Fashion' }];
   const calls = await mockApi(page, {
     'GET /admin/settings/connects': () => ok({ config }),
+    'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
     'GET /admin/niches': () => ok({ niches }),
     'POST /admin/niches': (r) => { niches = [...niches, { _id: 'n2', name: (r.postDataJSON() as { name: string }).name }]; return ok({}); },
     'PATCH /admin/niches/n1': (r) => { niches = niches.map((n) => (n._id === 'n1' ? { ...n, name: (r.postDataJSON() as { name: string }).name } : n)); return ok({}); },
@@ -61,6 +65,7 @@ test('niche add, rename and remove call the right endpoints', async ({ page }) =
 test('a refused niche removal shows its reason in the dialog, which stays open', async ({ page }) => {
   await mockApi(page, {
     'GET /admin/settings/connects': () => ok({ config }),
+    'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
     'GET /admin/niches': () => ok({ niches: [{ _id: 'n1', name: 'Fashion' }] }),
     'DELETE /admin/niches/n1': () => fail(400, 'Niche is in use by 12 creators'),
   });
@@ -74,4 +79,64 @@ test('a refused niche removal shows its reason in the dialog, which stays open',
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Niche is in use by 12 creators')).toHaveCount(0);
+});
+
+test('profile photo requirement turns on only after confirming, and off directly', async ({ page }) => {
+  let enforceOnboarding = false;
+  const calls = await mockApi(page, {
+    'GET /admin/settings/connects': () => ok({ config }),
+    'GET /admin/niches': () => ok({ niches: [] }),
+    'GET /admin/settings/profile-photo': () => ok({ config: { ...photoPolicy, enforceOnboarding } }),
+    'PATCH /admin/settings/profile-photo': (r) => { ({ enforceOnboarding } = r.postDataJSON() as { enforceOnboarding: boolean }); return ok({ config: { ...photoPolicy, enforceOnboarding } }); },
+  });
+  await signIn(page);
+  await page.goto('/settings');
+  await expect(page.getByText('Not required by the server')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Require a profile photo' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  expect(calls.filter((r) => r.method() === 'PATCH')).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Require a profile photo' }).click();
+  await page.getByRole('button', { name: 'Require it' }).click();
+  await expect(page.getByText('Required: onboarding cannot finish without one')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Stop requiring it' }).click();
+  await expect(page.getByText('Not required by the server')).toBeVisible();
+  expect(calls.filter((r) => r.method() === 'PATCH').map((r) => r.postDataJSON())).toEqual([{ enforceOnboarding: true }, { enforceOnboarding: false }]);
+});
+
+test('existing-account prompt settings save together, and making them stricter asks first', async ({ page }) => {
+  let policy = { ...photoPolicy };
+  const calls = await mockApi(page, {
+    'GET /admin/settings/connects': () => ok({ config }),
+    'GET /admin/niches': () => ok({ niches: [] }),
+    'GET /admin/settings/profile-photo': () => ok({ config: policy }),
+    'PATCH /admin/settings/profile-photo': (r) => {
+      const body = r.postDataJSON() as { hardFrom: string | null };
+      policy = { ...policy, ...body, hardFrom: body.hardFrom ? `${body.hardFrom}T00:00:00.000Z` : null } as typeof policy;
+      return ok({ config: policy });
+    },
+  });
+  await signIn(page);
+  await page.goto('/settings');
+
+  const save = page.getByRole('button', { name: 'Save prompt settings' });
+  await expect(save).toBeDisabled();
+  await page.getByLabel('Prompt', { exact: true }).selectOption('soft');
+  await page.getByLabel('Required from (optional)').fill('2026-12-20');
+  await save.click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+  await page.getByLabel('Prompt', { exact: true }).selectOption('hard');
+  await page.getByLabel(/Require a picture to apply/).check();
+  await save.click();
+  await expect(page.getByRole('dialog')).toContainText('cannot close until they add one');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+  expect(calls.filter((r) => r.method() === 'PATCH').map((r) => r.postDataJSON())).toEqual([
+    { existingUsersPrompt: 'soft', hardFrom: '2026-12-20', requireForActions: false },
+    { existingUsersPrompt: 'hard', hardFrom: '2026-12-20', requireForActions: true },
+  ]);
 });

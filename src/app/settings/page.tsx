@@ -5,7 +5,7 @@ import { AppShell } from '@/components/AppShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button, Card, Field, Skeleton } from '@/components/ui';
 import { api } from '@/lib/api';
-import type { ConnectsConfig, Niche } from '@/lib/types';
+import type { ConnectsConfig, Niche, ProfilePhotoPolicy, ProfilePhotoPrompt } from '@/lib/types';
 
 const FIELDS: { key: keyof ConnectsConfig; label: string; min: number }[] = [
   { key: 'applicationCost', label: 'Application cost', min: 1 },
@@ -21,9 +21,10 @@ const MAX = 10000;
 
 export default function SettingsPage() {
   return (
-    <AppShell title="Settings" description="How creators earn and spend Connects, and the niches they pick from at sign-up.">
+    <AppShell title="Settings" description="How creators earn and spend Connects, what sign-up requires, and the niches people pick from.">
       <div className="space-y-6">
         <ConnectsSettings />
+        <ProfilePhotoSettings />
         <Niches />
       </div>
     </AppShell>
@@ -80,6 +81,120 @@ function ConnectsSettings() {
         {done ? <p role="status" className="mb-3 text-success-ink">Saved</p> : null}
         <Button disabled={changed.length === 0 || !allValid} loading={busy} onClick={save}>Save Connects settings</Button>
       </div>
+    </Card>
+  );
+}
+
+const PROMPTS: { value: ProfilePhotoPrompt; label: string }[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'soft', label: 'Soft: once a day, can be put off' },
+  { value: 'hard', label: 'Hard: until they add one' },
+];
+const SELECT = 'h-11 w-full rounded-md border border-line-strong bg-white px-3.5 text-body text-ink outline-none focus:border-violet';
+type Existing = Pick<ProfilePhotoPolicy, 'existingUsersPrompt' | 'hardFrom' | 'requireForActions'>;
+const dateOnly = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
+
+function ProfilePhotoSettings() {
+  const [saved, setSaved] = useState<ProfilePhotoPolicy | null>(null);
+  const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<Existing | null>(null);
+  const [confirmExisting, setConfirmExisting] = useState(false);
+  const [existingError, setExistingError] = useState('');
+  const [existingDone, setExistingDone] = useState(false);
+
+  useEffect(() => {
+    api<{ config: ProfilePhotoPolicy }>('/admin/settings/profile-photo').then((r) => setSaved(r.config), (e: Error) => setError(e.message));
+  }, []);
+
+  async function save(enforceOnboarding: boolean) {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      const r = await api<{ config: ProfilePhotoPolicy }>('/admin/settings/profile-photo', { method: 'PATCH', body: { enforceOnboarding } });
+      setSaved(r.config); setConfirming(false);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
+  if (!saved) return error ? <p role="alert" className="text-danger-ink">{error}</p> : <Skeleton className="h-32 w-full" />;
+  const on = saved.enforceOnboarding;
+
+  const current: Existing = draft ?? { existingUsersPrompt: saved.existingUsersPrompt, hardFrom: dateOnly(saved.hardFrom) || null, requireForActions: saved.requireForActions };
+  const edit = (patch: Partial<Existing>) => { setExistingDone(false); setExistingError(''); setDraft({ ...current, ...patch }); };
+  const changed = draft !== null && (
+    draft.existingUsersPrompt !== saved.existingUsersPrompt
+    || (draft.hardFrom || null) !== (dateOnly(saved.hardFrom) || null)
+    || draft.requireForActions !== saved.requireForActions
+  );
+  // Making it required for people already using the app is the step worth a second look.
+  const stricter = (current.existingUsersPrompt === 'hard' && saved.existingUsersPrompt !== 'hard') || (current.requireForActions && !saved.requireForActions);
+
+  async function saveExisting() {
+    if (busy || !draft) return;
+    setBusy(true); setExistingError(''); setExistingDone(false);
+    try {
+      const body = { existingUsersPrompt: draft.existingUsersPrompt, hardFrom: draft.hardFrom || null, requireForActions: draft.requireForActions };
+      const r = await api<{ config: ProfilePhotoPolicy }>('/admin/settings/profile-photo', { method: 'PATCH', body });
+      setSaved(r.config); setDraft(null); setConfirmExisting(false); setExistingDone(true);
+    } catch (e) { setExistingError((e as Error).message); } finally { setBusy(false); }
+  }
+
+  return (
+    <Card>
+      <h2 className="font-display text-h4">Profile photo at sign-up</h2>
+      <p className="mt-1 text-small text-ink-muted">
+        The current app always asks new creators for a photo and new brands for a logo. When this is on, the server also refuses to finish
+        onboarding without one, which covers people on older app versions. Turn it on once most people have updated the app. Takes effect within a minute.
+      </p>
+      <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-5">
+        <p role="status" className={on ? 'text-success-ink' : 'text-ink-muted'}>{on ? 'Required: onboarding cannot finish without one' : 'Not required by the server'}</p>
+        {error && !confirming ? <p role="alert" className="w-full text-danger-ink">{error}</p> : null}
+        <Button variant={on ? 'secondary' : 'primary'} loading={busy && !confirming && !confirmExisting} onClick={() => (on ? save(false) : (setError(''), setConfirming(true)))}>
+          {on ? 'Stop requiring it' : 'Require a profile photo'}
+        </Button>
+      </div>
+
+      <h3 className="mt-8 font-display text-h5">Accounts that already exist</h3>
+      <p className="mt-1 text-small text-ink-muted">
+        For accounts that finished sign-up without a picture. Soft shows a prompt at most once a day, and a card on their home and profile
+        screens. Hard keeps the prompt open until they add one. The date only appears in the soft prompt (&ldquo;required from&rdquo;): switch to hard yourself on that day.
+      </p>
+      <div className="mt-4 grid max-w-3xl gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="photo-prompt" className="mb-1.5 block text-caption-sb text-ink">Prompt</label>
+          <select id="photo-prompt" value={current.existingUsersPrompt} onChange={(e) => edit({ existingUsersPrompt: e.target.value as ProfilePhotoPrompt })} className={SELECT}>
+            {PROMPTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+          </select>
+        </div>
+        <Field label="Required from (optional)" type="date" value={current.hardFrom ?? ''} onChange={(e) => edit({ hardFrom: e.target.value || null })} />
+        <label className="flex items-center gap-2 text-body text-ink sm:col-span-2">
+          <input type="checkbox" checked={current.requireForActions} onChange={(e) => edit({ requireForActions: e.target.checked })} className="h-4 w-4 accent-violet" />
+          Require a picture to apply to campaigns (creators) and to publish or reopen them (brands)
+        </label>
+      </div>
+      <div className="mt-6 border-t border-line pt-5">
+        {existingError && !confirmExisting ? <p role="alert" className="mb-3 text-danger-ink">{existingError}</p> : null}
+        {existingDone ? <p role="status" className="mb-3 text-success-ink">Saved</p> : null}
+        <Button disabled={!changed} loading={busy && !confirmExisting && !confirming} onClick={() => (stricter ? (setExistingError(''), setConfirmExisting(true)) : saveExisting())}>
+          Save prompt settings
+        </Button>
+      </div>
+
+      <ConfirmDialog open={confirming} title="Require a profile photo" confirmLabel="Require it" loading={busy}
+        onClose={() => { setConfirming(false); setError(''); }} onConfirm={() => save(true)}>
+        <p>New creators and brands will not be able to finish onboarding until they add a photo or logo. Someone on an older app version who skipped it will be asked to go back and add one.</p>
+        {error ? <p role="alert" className="mt-3 text-danger-ink">{error}</p> : null}
+      </ConfirmDialog>
+      <ConfirmDialog open={confirmExisting} title="Make it required for existing accounts" confirmLabel="Save" loading={busy}
+        onClose={() => { setConfirmExisting(false); setExistingError(''); }} onConfirm={saveExisting}>
+        <p>
+          {current.existingUsersPrompt === 'hard' && saved.existingUsersPrompt !== 'hard' ? 'People without a picture will see a prompt they cannot close until they add one. ' : ''}
+          {current.requireForActions && !saved.requireForActions ? 'Creators without a photo will not be able to apply, and brands without a logo will not be able to publish, until they add one (the app asks for it on the spot). ' : ''}
+          Older app versions only show the error message.
+        </p>
+        {existingError ? <p role="alert" className="mt-3 text-danger-ink">{existingError}</p> : null}
+      </ConfirmDialog>
     </Card>
   );
 }

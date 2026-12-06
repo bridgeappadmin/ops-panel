@@ -10,6 +10,9 @@ import type { AccountPage, BroadcastAudience, BroadcastRow, BroadcastStatus, Sen
 
 const AUDIENCES: { value: BroadcastAudience; label: string }[] = [
   { value: 'everyone', label: 'Everyone' }, { value: 'creators', label: 'Creators' }, { value: 'brands', label: 'Brands' },
+  // Onboarded accounts with no profile picture: to ask them to add one.
+  { value: 'creatorsWithoutPhoto', label: 'Creators without a profile photo' },
+  { value: 'brandsWithoutPhoto', label: 'Brands without a logo' },
 ];
 const LABEL = Object.fromEntries(AUDIENCES.map((a) => [a.value, a.label]));
 const TONE: Record<BroadcastStatus, PillTone> = { queued: 'neutral', sending: 'violet', sent: 'success', failed: 'danger' };
