@@ -190,7 +190,48 @@ export interface AdminClosed { reason: string; at: string }
 /** `GET /admin/campaigns`. `brand` is null when that brand is deleted. */
 export interface CampaignRow { _id: string; title: string; status: CampaignStatus; brand: { _id: string; name: string } | null; applications: number; createdAt: string; adminClosed: AdminClosed | null; applicationsClosed?: boolean }
 /** `GET /admin/jobs`, and `jobs` of a campaign. Each party is null when deleted. */
-export interface JobRow { _id: string; status: JobStatus; campaign: { _id: string; title: string } | null; creator: { _id: string; name: string } | null; brand: { _id: string; name: string } | null; createdAt: string }
+export interface JobRow { _id: string; status: JobStatus; campaign: { _id: string; title: string } | null; creator: { _id: string; name: string } | null; brand: { _id: string; name: string } | null; createdAt: string; tracker?: TrackerSummary | null }
+
+// ---- Work tracker (read-only here: the creator plans it in the app, the brand approves it) ----
+
+export type TrackerStatus = 'draft' | 'pending_approval' | 'changes_requested' | 'active' | 'completed' | 'archived';
+export type TrackerHealth = 'completed' | 'on_track' | 'due_soon' | 'overdue';
+export type MilestoneStatus = 'upcoming' | 'in_progress' | 'submitted' | 'changes_requested' | 'approved';
+/** A job's tracker in brief, on each job row. `health` is null until the brand approves the plan. */
+export interface TrackerSummary {
+  status: TrackerStatus; progressPct: number; health: TrackerHealth | null; total: number;
+  awaitingReview: number; pendingExtensions?: number; overdue: number; nextTitle: string | null; nextDueDay: string | null;
+}
+export interface TrackerMilestone {
+  _id: string; order: number; title: string; description: string | null; deliverableRef: string | null;
+  /** 'YYYY-MM-DD' IST days. `originalDueDay` is the day the brand first agreed to. */
+  dueDay: string; originalDueDay: string; status: MilestoneStatus;
+  health: 'done' | 'on_track' | 'due_soon' | 'overdue'; daysLeft: number; beyondCampaignEnd: boolean;
+  submission: { note: string | null; links: string[]; submittedAt: string } | null;
+  brandComment: string | null; approvedAt: string | null;
+  extensionRequest: {
+    proposedDay: string; previousDueDay: string; reason: string; requestedAt: string;
+    status: 'pending' | 'accepted' | 'declined' | 'withdrawn'; respondedAt: string | null; responseNote: string | null;
+  } | null;
+}
+export interface TrackerActivity { at: string; actorRole: 'brand' | 'creator' | 'system'; action: string; milestoneId?: string; note?: string }
+export interface TrackerView {
+  _id: string; status: TrackerStatus; brandFeedback: string | null; submittedAt: string | null; approvedAt: string | null;
+  milestones: TrackerMilestone[]; progressPct: number; health: TrackerHealth | null; campaignEndDay: string | null;
+  /** Newest first. */
+  activity: TrackerActivity[];
+}
+/** A creator's on-time record across their agreed plans. Internal to ops: never shown to brands or creators. */
+export interface DeliveryStats {
+  plans: number; steps: number; delivered: number; onTime: number; late: number; overdueNow: number; moved: number;
+  onTimePct: number | null; avgDaysLate: number | null;
+}
+/** `GET /admin/jobs/:id` */
+export interface JobDetail {
+  job: JobRow & { completedAt: string | null; cancelledAt: string | null; cancelledBy: 'brand' | 'creator' | null; cancellationReason: string | null };
+  tracker: TrackerView | null;
+  creatorDelivery: DeliveryStats;
+}
 export interface CampaignDetail {
   campaign: { _id: string; title: string; niche?: string; about?: string; budgetMin?: number; budgetMax?: number; startDate?: string; endDate?: string; deliverables?: string[]; city?: string; pincode?: string; status: CampaignStatus; moderationHidden?: boolean; createdAt: string; adminClosed: AdminClosed | null; applicationsClosed?: boolean };
   brand: { _id: string; name: string } | null;
@@ -232,6 +273,9 @@ export interface ConnectsConfig {
 }
 /** `GET /admin/settings/profile-photo`: when on, onboarding cannot finish without a profile photo or brand logo. */
 export type ProfilePhotoPrompt = 'off' | 'soft' | 'hard';
+/** `GET/PATCH /admin/settings/tracker`. `serverEnabled` is the TRACKER_ENABLED env switch, which overrides both. */
+export interface TrackerSettings { showInApp: boolean; sendReminders: boolean }
+export interface TrackerSettingsResponse { config: TrackerSettings; serverEnabled: boolean }
 export interface ProfilePhotoPolicy {
   enforceOnboarding: boolean;
   /** Onboarded accounts without a picture: off, soft (once a day, can be put off) or hard (until they add one). */

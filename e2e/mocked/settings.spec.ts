@@ -3,11 +3,14 @@ import { expect, fail, mockApi, ok, signIn, test } from './helpers';
 const photoPolicy = { enforceOnboarding: false, existingUsersPrompt: 'off', hardFrom: null, requireForActions: false };
 const config = { applicationCost: 2, applicationCostFirst: 1, applicationCostFirstCount: 3, signupGrant: 10, instagramGrant: 5, youtubeGrant: 5, monthlyRefill: 4, balanceCeiling: 100 };
 
+const trackerOn = { config: { showInApp: true, sendReminders: true }, serverEnabled: true };
+
 test('saves only changed Connects fields', async ({ page }) => {
   const calls = await mockApi(page, {
     'GET /admin/settings/connects': () => ok({ config }),
     'PATCH /admin/settings/connects': (r) => ok({ config: { ...config, ...(r.postDataJSON() as object) } }),
     'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
+    'GET /admin/settings/tracker': () => ok(trackerOn),
     'GET /admin/niches': () => ok({ niches: [] }),
   });
   await signIn(page);
@@ -24,6 +27,7 @@ test('shows the fixed copy, inline server refusals and blocks out-of-range value
     'GET /admin/settings/connects': () => ok({ config }),
     'PATCH /admin/settings/connects': () => fail(422, 'signupGrant is too high'),
     'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
+    'GET /admin/settings/tracker': () => ok(trackerOn),
     'GET /admin/niches': () => ok({ niches: [] }),
   });
   await signIn(page);
@@ -42,6 +46,7 @@ test('niche add, rename and remove call the right endpoints', async ({ page }) =
   const calls = await mockApi(page, {
     'GET /admin/settings/connects': () => ok({ config }),
     'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
+    'GET /admin/settings/tracker': () => ok(trackerOn),
     'GET /admin/niches': () => ok({ niches }),
     'POST /admin/niches': (r) => { niches = [...niches, { _id: 'n2', name: (r.postDataJSON() as { name: string }).name }]; return ok({}); },
     'PATCH /admin/niches/n1': (r) => { niches = niches.map((n) => (n._id === 'n1' ? { ...n, name: (r.postDataJSON() as { name: string }).name } : n)); return ok({}); },
@@ -66,6 +71,7 @@ test('a refused niche removal shows its reason in the dialog, which stays open',
   await mockApi(page, {
     'GET /admin/settings/connects': () => ok({ config }),
     'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
+    'GET /admin/settings/tracker': () => ok(trackerOn),
     'GET /admin/niches': () => ok({ niches: [{ _id: 'n1', name: 'Fashion' }] }),
     'DELETE /admin/niches/n1': () => fail(400, 'Niche is in use by 12 creators'),
   });
@@ -87,6 +93,7 @@ test('profile photo requirement turns on only after confirming, and off directly
     'GET /admin/settings/connects': () => ok({ config }),
     'GET /admin/niches': () => ok({ niches: [] }),
     'GET /admin/settings/profile-photo': () => ok({ config: { ...photoPolicy, enforceOnboarding } }),
+    'GET /admin/settings/tracker': () => ok(trackerOn),
     'PATCH /admin/settings/profile-photo': (r) => { ({ enforceOnboarding } = r.postDataJSON() as { enforceOnboarding: boolean }); return ok({ config: { ...photoPolicy, enforceOnboarding } }); },
   });
   await signIn(page);
@@ -112,6 +119,7 @@ test('existing-account prompt settings save together, and making them stricter a
     'GET /admin/settings/connects': () => ok({ config }),
     'GET /admin/niches': () => ok({ niches: [] }),
     'GET /admin/settings/profile-photo': () => ok({ config: policy }),
+    'GET /admin/settings/tracker': () => ok(trackerOn),
     'PATCH /admin/settings/profile-photo': (r) => {
       const body = r.postDataJSON() as { hardFrom: string | null };
       policy = { ...policy, ...body, hardFrom: body.hardFrom ? `${body.hardFrom}T00:00:00.000Z` : null } as typeof policy;
@@ -139,4 +147,41 @@ test('existing-account prompt settings save together, and making them stricter a
     { existingUsersPrompt: 'soft', hardFrom: '2026-12-20', requireForActions: false },
     { existingUsersPrompt: 'hard', hardFrom: '2026-12-20', requireForActions: true },
   ]);
+});
+
+test('tracker switches turn off only after confirming, on directly, and lock when the server has it off', async ({ page }) => {
+  let tracker = { showInApp: true, sendReminders: true };
+  const calls = await mockApi(page, {
+    'GET /admin/settings/connects': () => ok({ config }),
+    'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
+    'GET /admin/niches': () => ok({ niches: [] }),
+    'GET /admin/settings/tracker': () => ok({ config: tracker, serverEnabled: true }),
+    'PATCH /admin/settings/tracker': (r) => { tracker = { ...tracker, ...(r.postDataJSON() as object) }; return ok({ config: tracker, serverEnabled: true }); },
+  });
+  await signIn(page);
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Stop reminders' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('only the latest reminder');
+  await dialog.getByRole('button', { name: 'Stop reminders' }).click();
+  await expect(page.getByText('Stopped: no tracker reminders are sent')).toBeVisible();
+  expect(calls.filter((c) => c.method() === 'PATCH').map((c) => c.postDataJSON())).toEqual([{ sendReminders: false }]);
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect(page.getByText('Sending: due, overdue and review reminders go out')).toBeVisible();
+  expect(calls.filter((c) => c.method() === 'PATCH').at(-1)?.postDataJSON()).toEqual({ sendReminders: true });
+  await expect(page.getByText('Shown: job pages and lists show the work tracker')).toBeVisible();
+});
+
+test('tracker switches are locked while the server switch is off', async ({ page }) => {
+  await mockApi(page, {
+    'GET /admin/settings/connects': () => ok({ config }),
+    'GET /admin/settings/profile-photo': () => ok({ config: photoPolicy }),
+    'GET /admin/niches': () => ok({ niches: [] }),
+    'GET /admin/settings/tracker': () => ok({ ...trackerOn, serverEnabled: false }),
+  });
+  await signIn(page);
+  await page.goto('/settings');
+  await expect(page.getByText('TRACKER_ENABLED=false')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hide from the app' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Stop reminders' })).toBeDisabled();
 });

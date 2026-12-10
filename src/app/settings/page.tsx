@@ -5,7 +5,7 @@ import { AppShell } from '@/components/AppShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button, Card, Field, Skeleton } from '@/components/ui';
 import { api } from '@/lib/api';
-import type { ConnectsConfig, Niche, ProfilePhotoPolicy, ProfilePhotoPrompt } from '@/lib/types';
+import type { ConnectsConfig, Niche, ProfilePhotoPolicy, ProfilePhotoPrompt, TrackerSettings, TrackerSettingsResponse } from '@/lib/types';
 
 const FIELDS: { key: keyof ConnectsConfig; label: string; min: number }[] = [
   { key: 'applicationCost', label: 'Application cost', min: 1 },
@@ -21,10 +21,11 @@ const MAX = 10000;
 
 export default function SettingsPage() {
   return (
-    <AppShell title="Settings" description="How creators earn and spend Connects, what sign-up requires, and the niches people pick from.">
+    <AppShell title="Settings" description="How creators earn and spend Connects, what sign-up requires, the work tracker, and the niches people pick from.">
       <div className="space-y-6">
         <ConnectsSettings />
         <ProfilePhotoSettings />
+        <TrackerSwitches />
         <Niches />
       </div>
     </AppShell>
@@ -254,5 +255,79 @@ function NicheRow({ niche, disabled, valid, onRename, onRemove }: { niche: Niche
       <Button variant="secondary" size="sm" aria-label={`Save ${niche.name}`} disabled={disabled || !dirty || !valid(v)} onClick={() => onRename(v)}>Save</Button>
       <Button variant="danger" size="sm" aria-label={`Remove ${niche.name}`} disabled={disabled} onClick={onRemove}>Remove</Button>
     </li>
+  );
+}
+
+const TRACKER_SWITCHES: { key: keyof TrackerSettings; title: string; on: string; off: string; turnOff: string; warning: string }[] = [
+  {
+    key: 'showInApp', title: 'Show in the app',
+    on: 'Shown: job pages and lists show the work tracker', off: 'Hidden: the app shows no tracker cards or bars',
+    turnOff: 'Hide from the app',
+    warning: 'Creators and brands stop seeing the tracker on job pages and lists (app versions that know the switch). Plans and their data stay, and reminders keep going unless you stop them too.',
+  },
+  {
+    key: 'sendReminders', title: 'Send reminders',
+    on: 'Sending: due, overdue and review reminders go out', off: 'Stopped: no tracker reminders are sent',
+    turnOff: 'Stop reminders',
+    warning: 'No due, overdue or review reminders go out. When you turn them back on, each step gets only the latest reminder it is due, not every one it missed.',
+  },
+];
+
+/** The work tracker's remote switches. TRACKER_ENABLED=false on the server overrides both. */
+function TrackerSwitches() {
+  const [data, setData] = useState<TrackerSettingsResponse | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<keyof TrackerSettings | null>(null);
+  const [confirm, setConfirm] = useState<(typeof TRACKER_SWITCHES)[number] | null>(null);
+
+  useEffect(() => {
+    api<TrackerSettingsResponse>('/admin/settings/tracker').then(setData, (e: Error) => setError(e.message));
+  }, []);
+
+  async function set(key: keyof TrackerSettings, value: boolean) {
+    if (busy) return;
+    setBusy(key); setError('');
+    try {
+      setData(await api<TrackerSettingsResponse>('/admin/settings/tracker', { method: 'PATCH', body: { [key]: value } }));
+      setConfirm(null);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+  }
+
+  if (!data) return error ? <p role="alert" className="text-danger-ink">{error}</p> : <Skeleton className="h-32 w-full" />;
+  return (
+    <Card>
+      <h2 className="font-display text-h4">Work tracker</h2>
+      <p className="mt-1 text-small text-ink-muted">
+        Turn the creator work plans off without a deploy, for example if reminders misfire. Each switch works on its own. Takes effect within a minute.
+      </p>
+      {!data.serverEnabled ? (
+        <p role="status" className="mt-4 rounded-md bg-warning-tint px-3 py-2 text-small text-warning-ink">
+          The server has the tracker switched off (TRACKER_ENABLED=false), so it is off everywhere whatever these say.
+        </p>
+      ) : null}
+      {error && !confirm ? <p role="alert" className="mt-4 text-danger-ink">{error}</p> : null}
+      <ul className="mt-5 divide-y divide-line border-t border-line">
+        {TRACKER_SWITCHES.map((sw) => {
+          const on = data.config[sw.key];
+          return (
+            <li key={sw.key} className="flex flex-wrap items-center gap-4 py-4">
+              <div className="min-w-0 flex-1 basis-64">
+                <h3 className="text-body-sb">{sw.title}</h3>
+                <p role="status" className={on ? 'text-small text-success-ink' : 'text-small text-ink-muted'}>{on ? sw.on : sw.off}</p>
+              </div>
+              <Button variant="secondary" size="sm" disabled={!data.serverEnabled} loading={busy === sw.key && !confirm}
+                onClick={() => (on ? (setError(''), setConfirm(sw)) : set(sw.key, true))}>
+                {on ? sw.turnOff : 'Turn on'}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <ConfirmDialog open={confirm !== null} title={confirm?.turnOff ?? ''} confirmLabel={confirm?.turnOff ?? ''} danger loading={busy !== null}
+        onClose={() => { setConfirm(null); setError(''); }} onConfirm={() => confirm && set(confirm.key, false)}>
+        <p>{confirm?.warning}</p>
+        {error ? <p role="alert" className="mt-3 text-danger-ink">{error}</p> : null}
+      </ConfirmDialog>
+    </Card>
   );
 }

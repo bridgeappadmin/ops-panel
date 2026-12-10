@@ -5,11 +5,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { AccountCard } from '@/components/AccountCard';
 import { AdjustConnectsDialog } from '@/components/AdjustConnectsDialog';
 import { AppShell } from '@/components/AppShell';
+import { DeliveryCard } from '@/components/DeliveryCard';
 import { History, Reports } from '@/components/History';
 import { Button, Card, Chip, Icon, Pager, Pill, Skeleton, Stats, Table, Td, Th } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatIstDateTime, formatNumber } from '@/lib/format';
-import type { AccountPage, AdjustConnectsInput, CreatorDetail, LedgerRow } from '@/lib/types';
+import type { AccountPage, AdjustConnectsInput, CreatorDetail, DeliveryStats, LedgerRow } from '@/lib/types';
 
 export default function CreatorPage() {
   return <AppShell title="Creator" hideTitle><Creator /></AppShell>;
@@ -22,6 +23,7 @@ function Creator() {
   const [ledgerPage, setLedgerPage] = useState(1);
   const [error, setError] = useState('');
   const [adjusting, setAdjusting] = useState(false);
+  const [delivery, setDelivery] = useState<DeliveryStats | null>(null);
 
   const loadDetail = useCallback(() => api<CreatorDetail>(`/admin/accounts/creators/${id}`).then(
     (d) => { setDetail(d); setError(''); }, (e: Error) => setError(e.message)), [id]);
@@ -30,6 +32,8 @@ function Creator() {
   useEffect(() => {
     api<CreatorDetail>(`/admin/accounts/creators/${id}`).then(setDetail, (e: Error) => setError(e.message));
     api<AccountPage<LedgerRow>>(`/admin/accounts/creators/${id}/ledger?page=1`).then(setLedger, (e: Error) => setError(e.message));
+    // Best-effort: the record is a side panel, so its failure leaves the page as it is.
+    api<DeliveryStats>(`/admin/creators/${id}/delivery`).then(setDelivery, () => undefined);
   }, [id]);
 
   async function adjust(body: AdjustConnectsInput) {
@@ -120,6 +124,7 @@ function Creator() {
               {creator.niches?.length ? <div className="mt-4 flex flex-wrap gap-2">{creator.niches.map((n) => <Chip key={n} label={n} />)}</div> : null}
             </Card>
           ) : null}
+          <DeliveryCard stats={delivery} />
           <History rows={history} />
         </div>
       </div>

@@ -11,6 +11,7 @@ import { Button, Card, Field, Skeleton, Stats, Table, Td, Th } from '@/component
 import { api } from '@/lib/api';
 import { formatIstDateTime, formatNumber } from '@/lib/format';
 import { useSession } from '@/lib/session';
+import { trackerNote } from '@/lib/tracker';
 import type { CampaignDetail } from '@/lib/types';
 
 export default function CampaignPage() {
@@ -115,12 +116,18 @@ function Campaign() {
             <h2 className="p-6 pb-4 font-display text-h4">Jobs</h2>
             {jobs.length === 0 ? <p className="px-6 pb-6 text-ink-muted">No jobs yet.</p> : (
               <Table>
-                <thead><tr><Th>Creator</Th><Th>Status</Th><Th>Created</Th></tr></thead>
+                <thead><tr><Th>Creator</Th><Th>Status</Th><Th>Work tracker</Th><Th>Created</Th></tr></thead>
                 <tbody>
                   {jobs.map((j) => (
                     <tr key={j._id}>
                       <Td>{j.creator ? <Link href={`/creators/${j.creator._id}`} className="font-semibold text-ink hover:text-violet-pressed">{j.creator.name}</Link> : 'Deleted account'}</Td>
-                      <Td><CampaignStatusPill status={j.status} /></Td><Td className="whitespace-nowrap text-ink-muted">{formatIstDateTime(j.createdAt)}</Td>
+                      <Td><CampaignStatusPill status={j.status} /></Td>
+                      <Td>
+                        <Link href={`/jobs/${j._id}`} className="text-small font-medium text-violet-pressed hover:underline">
+                          {j.tracker ? `${j.tracker.progressPct}% · ${trackerNote(j.tracker)}` : 'View job'}
+                        </Link>
+                      </Td>
+                      <Td className="whitespace-nowrap text-ink-muted">{formatIstDateTime(j.createdAt)}</Td>
                     </tr>
                   ))}
                 </tbody>

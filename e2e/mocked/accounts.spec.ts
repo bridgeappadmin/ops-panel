@@ -13,9 +13,11 @@ const detail = (over: Partial<CreatorDetail> = {}, creator: Partial<CreatorDetai
 });
 const ledger: LedgerRow = { _id: 'l1', type: 'admin_adjust', amount: 10, balanceAfter: 40, reason: 'welcome', createdAt: '2026-10-02T00:00:00Z' };
 const ledgerPage = () => ok({ results: [ledger], total: 1, page: 1, totalPages: 1 });
+const delivery = () => ok({ plans: 2, steps: 6, delivered: 5, onTime: 4, late: 1, overdueNow: 0, moved: 1, onTimePct: 80, avgDaysLate: 2 });
 const creatorRoutes = (d: CreatorDetail = detail()) => ({
   'GET /admin/accounts/creators/c1': () => ok(d),
   'GET /admin/accounts/creators/c1/ledger': ledgerPage,
+  'GET /admin/creators/c1/delivery': delivery,
 });
 const brand = (over: Record<string, unknown> = {}, suspension: unknown = noSuspension) => ok({
   brand: { _id: 'b1', name: 'Cafe Blue', createdAt: '2026-10-01T00:00:00Z', ...over },
@@ -67,6 +69,7 @@ test('admin adjusts Connects: the reason field is labeled "Shown to the creator"
   const calls = await mockApi(page, {
     'GET /admin/accounts/creators/c1': () => ok(detail({}, { connectsBalance: balance })),
     'GET /admin/accounts/creators/c1/ledger': ledgerPage,
+  'GET /admin/creators/c1/delivery': delivery,
     'POST /admin/accounts/creators/c1/connects': () => { balance = 35; return ok({ balance }); },
   });
   await signIn(page);
@@ -144,4 +147,13 @@ test("a 400 from adjust shows the server's message in the dialog", async ({ page
   await dialog.getByLabel('Shown to the creator').fill('Bonus');
   await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('This account was deleted');
+});
+
+test("the creator page shows their on-time record from work trackers", async ({ page }) => {
+  await mockApi(page, creatorRoutes());
+  await signIn(page);
+  await page.goto('/creators/c1');
+  await expect(page.getByText('80% on time')).toBeVisible();
+  await expect(page.getByText('Internal only', { exact: false })).toBeVisible();
+  await expect(page.getByText('1 (avg 2 days)')).toBeVisible();
 });
