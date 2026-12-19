@@ -40,14 +40,14 @@ export default function LoginPage() {
           <p className="mt-4 font-display text-display">Run the marketplace from one place.</p>
           <p className="mt-4 text-body-lg text-sidebar-text">Creators, brands, venue offers and support, for the Tazmify team.</p>
         </div>
-        <p className="relative text-small text-sidebar-muted">Staff accounts only.</p>
+        <p className="relative text-small text-sidebar-muted">Staff and field team accounts only.</p>
         <LogoMark size={520} tone="onInk" className="pointer-events-none absolute -right-28 -bottom-24 opacity-10" />
       </aside>
       <main className="flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
           <LogoLockup markSize={28} className="mb-10 lg:hidden" />
           <h1 className="font-display text-hero">Sign in</h1>
-          <p className="mt-2 text-body-lg text-ink-muted">Use your Tazmify staff account.</p>
+          <p className="mt-2 text-body-lg text-ink-muted">Use your Tazmify staff or scout account.</p>
           <form onSubmit={submit} className="mt-8 flex flex-col gap-4">
             <Field label="Email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
             <Field label="Password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={error} />

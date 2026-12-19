@@ -7,11 +7,11 @@ import { Avatar, Button, Card, Field, Pill, Skeleton, Table, Td, Th } from '@/co
 import { api } from '@/lib/api';
 import { ROLE_LABEL } from '@/lib/roles';
 import { formatIstDateTime } from '@/lib/format';
-import type { AdminAccount, AdminListResponse, AdminResponse, AdminRole, CreateAdminInput, ResetPasswordInput, UpdateAdminInput } from '@/lib/types';
+import type { AdminAccount, AdminListResponse, AdminResponse, AdminRole, CreateAdminInput, StaffRole, ResetPasswordInput, UpdateAdminInput } from '@/lib/types';
 
 type Notice = { tone: 'error' | 'success'; text: string };
 const PASSWORD_ERROR = 'Password must be 12-200 characters';
-const LEVELS: AdminRole[] = ['superadmin', 'ops', 'intern'];
+const LEVELS: StaffRole[] = ['superadmin', 'ops', 'intern'];
 const SELECT = 'h-11 w-full rounded-md border border-line-strong bg-white px-3.5 text-body text-ink outline-none focus:border-violet';
 const SELECT_SMALL = 'h-10 rounded-sm border border-line-strong bg-white px-3 text-body text-ink outline-none focus:border-violet';
 const validPassword = (p: string) => p.length >= 12 && p.length <= 200;

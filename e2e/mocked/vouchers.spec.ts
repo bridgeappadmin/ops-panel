@@ -107,8 +107,11 @@ test('Jump to opens a section by name, or a voucher by number', async ({ page })
   await signIn(page, { role: 'ops' });
   await page.goto('/vouchers');
   const jump = page.getByRole('search').getByRole('combobox');
-  await page.keyboard.press('Control+k');
-  await expect(jump).toBeFocused();
+  // The shortcut's listener is attached on hydration, which can land after goto returns: press until it takes.
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(jump).toBeFocused({ timeout: 500 });
+  }).toPass();
   await jump.fill('tvabcd2345');
   await jump.press('Enter');
   await expect(page).toHaveURL('/vouchers?number=tvabcd2345');

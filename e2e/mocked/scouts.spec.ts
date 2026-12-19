@@ -87,6 +87,10 @@ test('scout page: funnel, brands, and disabling', async ({ page }) => {
   const calls = await mockApi(page, {
     'GET /admin/scouts/s1': () => ok({ scout: s, month: null }),
     'GET /admin/scouts/s1/brands': () => ok(brandsPage),
+    'GET /admin/scouts/s1/account': () => ok({ account: null }),
+    'GET /admin/scouts/s1/shifts': () => ok({ month: '2026-12', days: [], daysWorked: 0, totalMinutes: 0 }),
+    'GET /admin/scouts/s1/lead-counts': () => ok({ counts: { new: 2, follow_up: 1 } }),
+    'GET /admin/scouts/s1/performance': () => ok({ month: '2026-12', daysWorked: 0, totalMinutes: 0, visits: 0, calls: 0, converted: 0, outcomes: {}, openLeads: 0, overdueFollowUps: 0 }),
     'PATCH /admin/scouts/s1': (req) => { s = { ...s, ...(req.postDataJSON() as Partial<ScoutWithCounts>) }; return ok({ scout: s }); },
   });
   await signIn(page);

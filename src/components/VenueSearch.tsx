@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import type { Venue, VenueSearchResponse } from '@/lib/types';
 
 /** Venue search: 300 ms after the last keystroke, 2+ characters. Names are rendered as text. */
-export function VenueSearch({ onPick }: { onPick: (venue: Venue) => void }) {
+export function VenueSearch({ onPick, label = 'Search venues', placeholder = 'Venue name (2+ characters)' }: { onPick: (venue: Venue) => void; label?: string; placeholder?: string }) {
   const [results, setResults] = useState<Venue[]>([]);
   const [error, setError] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -28,7 +28,7 @@ export function VenueSearch({ onPick }: { onPick: (venue: Venue) => void }) {
 
   return (
     <div>
-      <Field label="Search venues" placeholder="Venue name (2+ characters)" onChange={(e) => change(e.target.value)} error={error} />
+      <Field label={label} placeholder={placeholder} onChange={(e) => change(e.target.value)} error={error} />
       {results.length > 0 && (
         <ul className="mt-2 divide-y divide-line rounded-md border border-line bg-white">
           {results.map((b) => (

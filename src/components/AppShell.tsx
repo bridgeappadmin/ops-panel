@@ -11,12 +11,12 @@ import { Avatar, Card, Icon, LogoLockup, type IconName } from './ui';
 const ICON: Record<string, IconName> = {
   '/dashboard': 'dashboard', '/creators': 'users', '/brands': 'store', '/campaigns': 'megaphone', '/jobs': 'briefcase',
   '/moderation': 'shield', '/tickets': 'message', '/offers': 'tag', '/vouchers': 'ticket', '/reports': 'chart',
-  '/settings': 'sliders', '/notifications': 'send', '/team': 'idCard', '/scouts': 'compass',
+  '/settings': 'sliders', '/notifications': 'send', '/team': 'idCard', '/scouts': 'compass', '/attendance': 'clock', '/leads': 'target',
 };
 
 // Tells the server so the token stops working now, not in 24 h (OPS-4), and signs out here whatever it answers.
 // api() reads the token before its first await, so clearing the session straight after is safe.
-function signOut() {
+export function signOut() {
   api('/moderation/logout', { method: 'POST' }).catch(() => {});
   session.clear();
 }
@@ -38,7 +38,10 @@ export function AppShell({ title, description, actions, hideTitle = false, child
 
   // Reads storage itself: `s` is null during hydration even when signed in.
   useEffect(() => {
-    if (!session.get()) router.replace('/login');
+    const now = session.get();
+    if (!now) router.replace('/login');
+    // A scout's app is the field view, not the staff panel.
+    else if (now.role === 'scout') router.replace(homeFor(now.role));
   }, [s, router]);
 
   const sections = s ? SECTIONS.filter((item) => item.roles.includes(s.role)) : [];

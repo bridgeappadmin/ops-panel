@@ -17,7 +17,9 @@ const FALLBACK = 'Something went wrong';
 // Signed out, nothing is sent: it fails as a 401 here, the same way. (Sign-in doesn't come through here.)
 async function request(path: string, { method = 'GET', body }: Init = {}): Promise<Response> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData (a photo) sets its own multipart Content-Type.
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
   const token = session.get()?.token;
   if (token) headers.Authorization = `Bearer ${token}`;
   else {
@@ -27,7 +29,7 @@ async function request(path: string, { method = 'GET', body }: Init = {}): Promi
 
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body) });
   } catch {
     throw new ApiError(FALLBACK, 0);
   }

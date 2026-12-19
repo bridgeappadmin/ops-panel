@@ -1,7 +1,10 @@
 // Request and response shapes of the server's Ops API, mirroring its views. Dates arrive as ISO strings.
 // `api()` returns the `data` of the `/admin/*` envelope, so these are the shapes inside it.
 
-export type AdminRole = 'superadmin' | 'ops' | 'intern';
+/** The staff levels the Team page hands out. */
+export type StaffRole = 'superadmin' | 'ops' | 'intern';
+/** Staff, plus 'scout': a field-team member's own sign-in, which sees the field view (/field) only. */
+export type AdminRole = StaffRole | 'scout';
 export interface Session { token: string; role: AdminRole; name: string }
 
 // --- Offers: models/offer.model.ts, repository/offer.repository.ts, services/venue/offer.service.ts
@@ -337,4 +340,183 @@ export interface BrandScoutResponse {
   scout: Scout | null;
   attribution: { code: string; source: ScoutSource; attributedAt: string } | null;
   history: ScoutChange[];
+}
+
+// ---- Scout attendance (Start day / End day): services/scout-shift.service.ts ----
+export interface Shift {
+  _id: string; startedAt: string; endedAt: string | null; open: boolean;
+  endedBy: 'scout' | 'auto' | 'admin' | null; edited: boolean; note: string | null; minutes: number;
+}
+/** `GET /scout/me`'s `today`, and the answer of `POST /scout/shift/start` and `/end` (as `today`). */
+export interface ShiftToday { day: string; open: Shift | null; shifts: Shift[]; workedMinutes: number }
+export interface FieldMe { scout: { _id: string; name: string; phone: string; city: string | null; code: string }; today: ShiftToday; work: { visits: number; calls: number } }
+export interface AttendanceDay { day: string; firstStart: string; lastEnd: string | null; minutes: number; open: boolean; autoClosed: boolean; shifts: Shift[] }
+/** `GET /scout/shifts?month=` and `GET /admin/scouts/:id/shifts?month=` */
+export interface ShiftMonth { month: string; days: AttendanceDay[]; daysWorked: number; totalMinutes: number }
+export interface ScoutBrief { _id: string; name: string; code: string; city: string | null; phone: string; status: ScoutStatus }
+export type LiveState = 'on_shift' | 'ended' | 'not_started';
+/** `GET /admin/scouts/live` */
+export interface LiveBoard {
+  day: string;
+  rows: {
+    scout: ScoutBrief; canSignIn: boolean; state: LiveState; onShiftSince: string | null; firstStart: string | null; lastEnd: string | null;
+    workedMinutes: number; shifts: number; work: TodayWork;
+  }[];
+  counts: { onShift: number; ended: number; notStarted: number; visits: number; calls: number };
+}
+/** `GET /admin/scouts/attendance?month=` */
+export interface AttendanceReport {
+  month: string;
+  scouts: {
+    scout: ScoutBrief; daysWorked: number; totalMinutes: number; avgMinutes: number; autoClosedDays: number;
+    visits: number; calls: number; converted: number; outcomes: Partial<Record<ActivityOutcome, number>>;
+  }[];
+}
+/** `PATCH /admin/scouts/shifts/:id`: ISO times inside the shift's own IST day. */
+export interface EditShiftInput { startedAt?: string; endedAt?: string; note?: string | null }
+export interface ScoutAccount { _id: string; email: string; disabled: boolean; createdAt: string }
+/** `GET /admin/scouts/:id/account` */
+export interface ScoutAccountResponse { account: ScoutAccount | null }
+
+// ---- Field leads ----
+
+export type LeadKind = 'brand' | 'location';
+export type LeadAction = 'visit' | 'call';
+export type LeadPriority = 'normal' | 'high';
+export type LeadStatus = 'new' | 'in_progress' | 'follow_up' | 'converted' | 'not_interested' | 'dropped';
+export type ActivityKind = 'visit' | 'call';
+export type ActivityOutcome = 'interested' | 'follow_up' | 'converted' | 'not_interested' | 'not_reachable' | 'wrong_details';
+export type LeadBucket = 'todo' | 'follow_up' | 'done';
+
+export interface Lead {
+  _id: string;
+  name: string;
+  kind: LeadKind;
+  action: LeadAction;
+  priority: LeadPriority;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  area: string | null;
+  city: string | null;
+  lat: number | null;
+  lng: number | null;
+  notes: string | null;
+  dueDate: string | null;
+  assignedTo: { _id: string; name: string; code: string } | null;
+  assignedAt: string | null;
+  status: LeadStatus;
+  followUpAt: string | null;
+  convertedAt: string | null;
+  convertedBy: 'scout' | 'admin' | 'auto' | null;
+  brandId: string | null;
+  activityCount: number;
+  lastActivityAt: string | null;
+  lastOutcome: ActivityOutcome | null;
+  source: 'manual' | 'import';
+  importId: string | null;
+  createdAt: string;
+}
+export interface LeadActivity {
+  _id: string;
+  leadId: string;
+  scout: { _id: string; name: string; code: string } | null;
+  kind: ActivityKind;
+  outcome: ActivityOutcome;
+  note: string | null;
+  followUpAt: string | null;
+  lat: number | null;
+  lng: number | null;
+  accuracyM: number | null;
+  distanceM: number | null;
+  photoUrl: string | null;
+  createdAt: string;
+}
+/** `GET /admin/scout-leads` */
+export interface LeadListResponse { leads: Lead[]; total: number; page: number; limit: number; counts: Partial<Record<LeadStatus, number>> }
+/** `GET /admin/scout-leads/:id` and `GET /scout/leads/:id` */
+export interface LeadDetail { lead: Lead; activities: LeadActivity[]; brand?: { _id: string; name: string | null; username: string | null } | null }
+/** `POST` and `PATCH /admin/scout-leads`: '' or null clears an optional field on edit. */
+export interface LeadInput {
+  name?: string;
+  kind?: LeadKind;
+  action?: LeadAction;
+  priority?: LeadPriority;
+  contactName?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  area?: string | null;
+  city?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  notes?: string | null;
+  dueDate?: string | null;
+  status?: LeadStatus;
+  followUpAt?: string | null;
+  assignedTo?: string;
+}
+/** `GET /scout/leads?list=` */
+export interface MyLeads { bucket: LeadBucket; leads: Lead[]; counts: Record<LeadBucket, number> }
+/** `POST /scout/leads/:id/activity` */
+export interface ActivityInput {
+  kind: ActivityKind;
+  outcome: ActivityOutcome;
+  note?: string;
+  followUpAt?: string;
+  lat?: number;
+  lng?: number;
+  accuracyM?: number;
+  photoUrl?: string;
+}
+
+// ---- Lead import ----
+
+/** One spreadsheet row as sent to the server: text cells under the template's keys, and its sheet row number. */
+export interface ImportRow {
+  row: number;
+  name?: string; kind?: string; action?: string; priority?: string; contactName?: string; phone?: string; email?: string;
+  address?: string; area?: string; city?: string; lat?: string; lng?: string; notes?: string; dueDate?: string; scout?: string;
+}
+export type ImportDuplicate = { of: 'file'; row: number } | { of: 'lead'; leadId: string; name: string; status: LeadStatus };
+export interface CheckedImportRow {
+  row: number;
+  errors: string[];
+  duplicate: ImportDuplicate | null;
+  lead: {
+    name: string; kind: LeadKind; action: LeadAction; priority: LeadPriority; phone: string | null; area: string | null; city: string | null;
+    hasPin: boolean; dueDate: string | null; scout: { _id: string; name: string; code: string } | null;
+  } | null;
+}
+/** `POST /admin/scout-leads/import/preview` */
+export interface ImportPreview { rows: CheckedImportRow[]; counts: { total: number; ready: number; errors: number; duplicates: number } }
+export interface LeadImport {
+  _id: string; fileName: string | null; createdAt: string; createdBy: string | null; rows: number; created: number;
+  skippedErrors: number; skippedDuplicates: number; undoneAt: string | null; removed: number | null; kept: number | null;
+}
+
+// ---- Field tracking ----
+
+/** A scout's visits and calls today, on the live board. */
+export interface TodayWork {
+  visits: number;
+  calls: number;
+  last: { at: string; kind: ActivityKind; outcome: ActivityOutcome; leadId: string; leadName: string | null } | null;
+  /** Today's visits in order on Google Maps, or null with none located. */
+  routeUrl: string | null;
+}
+/** `GET /admin/scouts/activity?day=` */
+export interface ActivityFeed {
+  day: string;
+  activities: {
+    _id: string; at: string; kind: ActivityKind; outcome: ActivityOutcome; note: string | null;
+    scout: { _id: string; name: string; code: string } | null; lead: { _id: string; name: string | null };
+    lat: number | null; lng: number | null; distanceM: number | null; photoUrl: string | null;
+  }[];
+}
+/** `GET /admin/scouts/:id/performance?month=` */
+export interface ScoutPerformance {
+  month: string; daysWorked: number; totalMinutes: number; visits: number; calls: number; converted: number;
+  outcomes: Partial<Record<ActivityOutcome, number>>; openLeads: number; overdueFollowUps: number;
 }

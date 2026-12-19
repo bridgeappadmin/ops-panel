@@ -1,6 +1,10 @@
 import type { AdminRole } from './types';
 
-export const ROLE_LABEL: Record<AdminRole, string> = { superadmin: 'Admin', ops: 'Operations', intern: 'Intern' };
+export const ROLE_LABEL: Record<AdminRole, string> = { superadmin: 'Admin', ops: 'Operations', intern: 'Intern', scout: 'Scout' };
+
+/** The field view, a scout sign-in's whole app. Staff never open it; scouts open nothing else. */
+export const FIELD = '/field';
+const inField = (pathname: string) => pathname === FIELD || pathname.startsWith(`${FIELD}/`);
 
 export interface Section { href: string; label: string; group: string; roles: AdminRole[] }
 
@@ -11,6 +15,8 @@ export const SECTIONS: Section[] = [
   { href: '/creators', label: 'Creators', group: 'People', roles: [A, I] },
   { href: '/brands', label: 'Brands', group: 'People', roles: [A, I] },
   { href: '/scouts', label: 'Scouts', group: 'People', roles: [A, I] },
+  { href: '/attendance', label: 'Attendance', group: 'People', roles: [A] },
+  { href: '/leads', label: 'Leads', group: 'People', roles: [A] },
   { href: '/campaigns', label: 'Campaigns', group: 'Marketplace', roles: [A, I] },
   { href: '/jobs', label: 'Jobs', group: 'Marketplace', roles: [A, I] },
   { href: '/moderation', label: 'Moderation', group: 'Trust and safety', roles: [A, I] },
@@ -28,10 +34,12 @@ export function sectionFor(pathname: string): Section | undefined {
   return SECTIONS.filter((s) => pathname === s.href || pathname.startsWith(`${s.href}/`)).sort((a, b) => b.href.length - a.href.length)[0];
 }
 
-/** A path outside every section (/login) is open to all. */
+/** A scout opens the field view only, and staff everything but it. Otherwise a path outside every section (/login) is open to all. */
 export function canOpen(role: AdminRole, pathname: string): boolean {
+  if (inField(pathname)) return role === 'scout';
+  if (role === 'scout') return false;
   return sectionFor(pathname)?.roles.includes(role) ?? true;
 }
 
-const HOME: Record<AdminRole, string> = { superadmin: '/dashboard', ops: '/offers', intern: '/tickets' };
+const HOME: Record<AdminRole, string> = { superadmin: '/dashboard', ops: '/offers', intern: '/tickets', scout: FIELD };
 export const homeFor = (role: AdminRole): string => HOME[role];

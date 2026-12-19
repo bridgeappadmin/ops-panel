@@ -6,6 +6,9 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ScoutCode } from '@/components/ScoutCode';
+import { ScoutAttendanceCard } from '@/components/ScoutAttendanceCard';
+import { ScoutSignInCard } from '@/components/ScoutSignInCard';
+import { ScoutLeadsCard } from '@/components/ScoutLeadsCard';
 import { Button, Card, Dialog, Field, Icon, Pager, Pill, Skeleton, Stats, Table, Td, Th } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatIstDateTime } from '@/lib/format';
@@ -101,6 +104,8 @@ function ScoutDetail() {
         </div>
       </Card>
 
+      {isAdmin ? <ScoutSignInCard scoutId={scout._id} scoutActive={active} /> : null}
+
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="font-display text-h4">{month ? 'Brands linked this month' : 'All brands so far'}</h2>
         <Field label="Month" type="month" value={month} className="w-full sm:w-60" onChange={(e) => { setBrands(null); setPage(1); setMonth(e.target.value); }} />
@@ -121,6 +126,9 @@ function ScoutDetail() {
           </>
         )}
       </Card>
+
+      {isAdmin ? <ScoutLeadsCard scoutId={scout._id} /> : null}
+      {isAdmin ? <ScoutAttendanceCard scoutId={scout._id} /> : null}
 
       {/* Mounted only while open, so each opening starts from the scout's current details. */}
       {editing ? (

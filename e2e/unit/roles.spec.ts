@@ -24,3 +24,19 @@ test('Scouts is open to Admin and Intern, not Operations', () => {
   expect(canOpen('intern', '/scouts')).toBe(true);
   expect(canOpen('ops', '/scouts')).toBe(false);
 });
+
+test('a scout opens the field view only, and staff never do', () => {
+  expect(homeFor('scout')).toBe('/field');
+  expect(canOpen('scout', '/field')).toBe(true);
+  expect(canOpen('scout', '/field/profile')).toBe(true);
+  expect(canOpen('scout', '/dashboard')).toBe(false);
+  expect(canOpen('scout', '/scouts')).toBe(false);
+  expect(canOpen('scout', '/fieldwork')).toBe(false); // not under /field
+  for (const role of ['superadmin', 'ops', 'intern'] as const) expect(canOpen(role, '/field')).toBe(false);
+});
+
+test('Attendance is Admin only', () => {
+  expect(canOpen('superadmin', '/attendance')).toBe(true);
+  expect(canOpen('intern', '/attendance')).toBe(false);
+  expect(canOpen('ops', '/attendance')).toBe(false);
+});
