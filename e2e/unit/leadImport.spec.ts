@@ -73,6 +73,24 @@ test('a sheet without the required columns, or with one twice, is refused before
   expect(rowsFromGrid(many).problems).toEqual(['This file has 1001 rows. Import up to 1000 at a time: split the file.']);
 });
 
+test('row numbers are the sheet\'s own, past blank and missing rows', async () => {
+  // Title in row 1, row 2 left out (Excel skips empty rows), header in row 3, data in rows 4 and 6.
+  const inline = (ref: string, t: string) => `<c r="${ref}" t="inlineStr"><is><t>${t}</t></is></c>`;
+  const file = deflatedZip([['xl/worksheets/sheet1.xml', '<worksheet><sheetData>'
+    + `<row r="1">${inline('A1', 'December leads')}</row>`
+    + `<row r="3">${inline('A3', 'Name')}${inline('B3', 'What to do')}</row>`
+    + `<row r="4">${inline('A4', 'Blue Tokai')}${inline('B4', 'Visit')}</row>`
+    + '<row r="5"><c r="A5" t="inlineStr"><is><t> </t></is></c></row>'
+    + `<row r="6">${inline('A6', 'Third Wave')}${inline('B6', 'Call')}</row>`
+    + '<row r="7"/></sheetData></worksheet>']]);
+  const grid = await readXlsx(buf(file));
+  expect(grid).toHaveLength(6);
+  expect(rowsFromGrid(grid).rows.map((r) => [r.row, r.name])).toEqual([[4, 'Blue Tokai'], [6, 'Third Wave']]);
+
+  const csv = readCsv('Leads\n\nName,What to do\nBlue Tokai,Visit\n,\nThird Wave,Call\n\n');
+  expect(rowsFromGrid(csv).rows.map((r) => [r.row, r.name])).toEqual([[4, 'Blue Tokai'], [6, 'Third Wave']]);
+});
+
 test('excelDay reads date numbers only', () => {
   expect(excelDay('46380')).toBe('2026-12-24');
   expect(excelDay('46380.5')).toBe('2026-12-24');
@@ -81,6 +99,6 @@ test('excelDay reads date numbers only', () => {
 });
 
 test('readCsv: quotes, doubled quotes, line breaks in a cell, semicolons, and a BOM', () => {
-  expect(readCsv('\uFEFFName,Notes\r\n"Cafe, Ltd","Say ""hi""\nthen leave"\r\n\r\nB,\n')).toEqual([['Name', 'Notes'], ['Cafe, Ltd', 'Say "hi"\nthen leave'], ['B', '']]);
+  expect(readCsv('\uFEFFName,Notes\r\n"Cafe, Ltd","Say ""hi""\nthen leave"\r\n\r\nB,\n')).toEqual([['Name', 'Notes'], ['Cafe, Ltd', 'Say "hi"\nthen leave'], [], ['B', '']]);
   expect(readCsv('Name;What to do\nA;Visit')).toEqual([['Name', 'What to do'], ['A', 'Visit']]);
 });

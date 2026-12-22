@@ -99,7 +99,10 @@ const textOf = (xml: string) => [...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').ma
 const colIndex = (ref: string) => [...ref.replace(/\d+$/, '')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 const colName = (i: number): string => (i >= 26 ? colName(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
 
-/** The first sheet of an .xlsx file as rows of cell text. Blank rows are dropped; rows are as wide as their last cell. */
+/**
+ * The first sheet of an .xlsx file as rows of cell text. grid[i] is sheet row i + 1: blank and missing rows are
+ * kept as [] so row numbers stay true (trailing blank rows are trimmed). Rows are as wide as their last cell.
+ */
 export async function readXlsx(buf: ArrayBuffer): Promise<Grid> {
   const files = await unzip(buf);
   const text = (name: string) => { const f = files.get(name); return f ? new TextDecoder().decode(f) : null; };
@@ -121,6 +124,10 @@ export async function readXlsx(buf: ArrayBuffer): Promise<Grid> {
   const shared = [...(text('xl/sharedStrings.xml') ?? '').matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]));
   const grid: Grid = [];
   for (const rowMatch of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    // A row's r is its 1-based sheet row; Excel leaves out empty rows, so place each by it.
+    const r = Number(attr(rowMatch[1], 'r'));
+    const at = Number.isInteger(r) && r > grid.length ? r - 1 : grid.length;
+    while (grid.length < at) grid.push([]);
     const cells: string[] = [];
     let next = 0;
     for (const c of (rowMatch[2] ?? '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
@@ -139,9 +146,9 @@ export async function readXlsx(buf: ArrayBuffer): Promise<Grid> {
       cells[col] = value;
     }
     const row = Array.from(cells, (x) => x ?? '');
-    if (row.some((x) => x.trim())) grid.push(row);
+    grid.push(row.some((x) => x.trim()) ? row : []);
   }
-  return grid;
+  return trimEnd(grid);
 }
 
 export interface SheetSpec {
@@ -197,9 +204,18 @@ export function writeXlsx(sheets: SheetSpec[]): Uint8Array {
   ]);
 }
 
+/** Drops trailing blank rows. */
+const trimEnd = (grid: Grid): Grid => {
+  while (grid.length && !grid[grid.length - 1].length) grid.pop();
+  return grid;
+};
+
 // ---------- csv ----------
 
-/** RFC 4180 CSV (quotes, doubled quotes, line breaks in quotes), comma or semicolon, BOM dropped. Blank rows dropped. */
+/**
+ * RFC 4180 CSV (quotes, doubled quotes, line breaks in quotes), comma or semicolon, BOM dropped. grid[i] is
+ * record i + 1, as Excel numbers rows: blank records are kept as [] (trailing ones trimmed).
+ */
 export function readCsv(text: string): Grid {
   const src = text.replace(/^\uFEFF/, '');
   const firstLine = src.split(/\r?\n/, 1)[0] ?? '';
@@ -219,11 +235,11 @@ export function readCsv(text: string): Grid {
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && src[i + 1] === '\n') i++;
       row.push(cell); cell = '';
-      if (row.some((x) => x.trim())) grid.push(row);
+      grid.push(row.some((x) => x.trim()) ? row : []);
       row = [];
     } else cell += ch;
   }
   row.push(cell);
-  if (row.some((x) => x.trim())) grid.push(row);
-  return grid;
+  grid.push(row.some((x) => x.trim()) ? row : []);
+  return trimEnd(grid);
 }
