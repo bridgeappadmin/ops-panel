@@ -168,3 +168,50 @@ test('scout page: Admin creates a sign-in and corrects a shift in Indian time', 
     { startedAt: '2026-12-18T03:15:00.000Z', note: 'Forgot to tap' },
   ]);
 });
+
+test('scout page: a scout with an email gets a sign-in with it, asks only for the password, and both can be copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  let account: unknown = null;
+  const calls = await mockApi(page, {
+    'GET /admin/scouts/s1': () => ok({ month: null, scout: { _id: 's1', name: 'Ravi Kumar', phone: '+919876543210', email: 'ravi@tazmify.com', city: 'Bengaluru',
+      code: 'SC-7K4Q2M', status: 'active', createdAt: '2026-11-01T05:00:00Z', counts: { signedUp: 0, onboarded: 0, firstCampaign: 0, firstJob: 0, deleted: 0 } } }),
+    'GET /admin/scouts/s1/brands': () => ok({ brands: [], total: 0, page: 1, limit: 50 }),
+    'GET /admin/scouts/s1/account': () => ok({ account }),
+    'GET /admin/scouts/s1/lead-counts': () => ok({ counts: {} }),
+    'GET /admin/scouts/s1/performance': () => ok({ month: '2026-12', daysWorked: 0, totalMinutes: 0, visits: 0, calls: 0, converted: 0, outcomes: {}, openLeads: 0, overdueFollowUps: 0 }),
+    'GET /admin/scouts/s1/shifts': () => ok({ month: '2026-12', daysWorked: 0, totalMinutes: 0, days: [] }),
+    'POST /admin/scouts/s1/account': () => { account = { _id: 'a1', email: 'ravi@tazmify.com', disabled: false, createdAt: '2026-12-18T05:00:00Z' }; return ok({ account }); },
+    'POST /admin/scouts/s1/account/reset-password': () => ok({ account }),
+  });
+  await signIn(page);
+  await page.goto('/scouts/s1');
+
+  await page.getByRole('button', { name: 'Create sign-in' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('ravi@tazmify.com')).toBeVisible();
+  await expect(dialog.getByLabel('Email')).toHaveCount(0);
+  await dialog.getByLabel('Password').fill('first-password-12');
+  await dialog.getByRole('button', { name: 'Create sign-in' }).click();
+  await expect(page.getByText('Can sign in')).toBeVisible();
+
+  const share = page.getByRole('group', { name: 'Sign-in details to share' });
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  await share.getByRole('button', { name: 'Copy email and password' }).click();
+  await expect(share.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await copied()).toBe('Email: ravi@tazmify.com\nPassword: first-password-12');
+  await share.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('first-password-12')).toHaveCount(0);
+
+  // A reset offers the new password the same way.
+  await page.getByRole('button', { name: 'Reset password' }).click();
+  await dialog.getByLabel('New password').fill('second-password-12');
+  await dialog.getByRole('button', { name: 'Reset password' }).click();
+  await share.getByRole('button', { name: 'Copy email and password' }).click();
+  await expect(share.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await copied()).toBe('Email: ravi@tazmify.com\nPassword: second-password-12');
+
+  expect(calls.filter((c) => c.method() !== 'GET').map((c) => c.postDataJSON())).toEqual([
+    { email: 'ravi@tazmify.com', password: 'first-password-12' },
+    { password: 'second-password-12' },
+  ]);
+});

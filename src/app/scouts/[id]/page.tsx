@@ -104,7 +104,7 @@ function ScoutDetail() {
         </div>
       </Card>
 
-      {isAdmin ? <ScoutSignInCard scoutId={scout._id} scoutActive={active} /> : null}
+      {isAdmin ? <ScoutSignInCard scoutId={scout._id} scoutEmail={scout.email} scoutActive={active} /> : null}
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="font-display text-h4">{month ? 'Brands linked this month' : 'All brands so far'}</h2>

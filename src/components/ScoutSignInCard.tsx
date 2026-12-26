@@ -2,21 +2,25 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { Button, Card, Dialog, Field, Pill } from '@/components/ui';
+import { Button, Card, Dialog, Field, Icon, Pill } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatIstDateTime } from '@/lib/format';
+import { copyText } from '@/lib/scouts';
 import type { ScoutAccount, ScoutAccountResponse } from '@/lib/types';
 
 /**
- * Admin only: the scout's own sign-in to the field view (Start day / End day). Create it with an email and a first
- * password to pass on, reset the password, or turn it off. Disabling the scout turns it off too.
+ * Admin only: the scout's own sign-in to the field view (Start day / End day). Create it with the scout's email (asked
+ * for only when their details have none) and a first password to pass on, reset the password, or turn
+ * it off. Disabling the scout turns it off too.
  */
-export function ScoutSignInCard({ scoutId, scoutActive }: { scoutId: string; scoutActive: boolean }) {
+export function ScoutSignInCard({ scoutId, scoutEmail, scoutActive }: { scoutId: string; scoutEmail: string | null; scoutActive: boolean }) {
   const [account, setAccount] = useState<ScoutAccount | null | undefined>(undefined);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [dialog, setDialog] = useState<'create' | 'reset' | 'toggle' | null>(null);
   const [busy, setBusy] = useState(false);
+  // The password just set, kept only to copy and pass on: the server stores a hash, so it can't be shown again.
+  const [newPassword, setNewPassword] = useState('');
 
   const load = useCallback(() => api<ScoutAccountResponse>(`/admin/scouts/${scoutId}/account`).then((r) => setAccount(r.account)), [scoutId]);
   useEffect(() => {
@@ -37,7 +41,7 @@ export function ScoutSignInCard({ scoutId, scoutActive }: { scoutId: string; sco
     } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
 
-  const open = (d: typeof dialog) => { setNotice(''); setError(''); setDialog(d); };
+  const open = (d: typeof dialog) => { setNotice(''); setNewPassword(''); setError(''); setDialog(d); };
 
   return (
     <Card>
@@ -66,16 +70,23 @@ export function ScoutSignInCard({ scoutId, scoutActive }: { scoutId: string; sco
         </p>
       )}
 
+      {account && newPassword ? <ShareSignIn email={account.email} password={newPassword} onDone={() => { setNewPassword(''); setNotice(''); }} /> : null}
+
       {dialog === 'create' || dialog === 'reset' ? (
         <PasswordDialog
           mode={dialog}
+          scoutEmail={scoutEmail}
           busy={busy}
           error={error}
           onClose={() => { if (!busy) setDialog(null); }}
-          onSubmit={(email, password) => run(
-            () => api(`/admin/scouts/${scoutId}/account${dialog === 'reset' ? '/reset-password' : ''}`, { method: 'POST', body: dialog === 'reset' ? { password } : { email, password } }),
-            dialog === 'reset' ? 'Password reset. The scout is signed out; pass on the new password.' : 'Sign-in created. Pass the email and password on to the scout.',
-          )}
+          onSubmit={async (email, password) => {
+            const saved = await run(
+              () => api(`/admin/scouts/${scoutId}/account${dialog === 'reset' ? '/reset-password' : ''}`, { method: 'POST', body: dialog === 'reset' ? { password } : { email, password } }),
+              dialog === 'reset' ? 'Password reset. The scout is signed out; pass on the new password.' : 'Sign-in created. Pass the email and password on to the scout.',
+            );
+            if (saved) setNewPassword(password);
+            return saved;
+          }}
         />
       ) : null}
       {account ? (
@@ -97,19 +108,44 @@ export function ScoutSignInCard({ scoutId, scoutActive }: { scoutId: string; sco
   );
 }
 
-function PasswordDialog({ mode, busy, error, onClose, onSubmit }: {
-  mode: 'create' | 'reset'; busy: boolean; error: string; onClose: () => void; onSubmit: (email: string, password: string) => Promise<boolean>;
+/** The email and new password, with one button that copies both as text to paste into a message. */
+function ShareSignIn({ email, password, onDone }: { email: string; password: string; onDone: () => void }) {
+  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
+  async function copy() {
+    setCopied((await copyText(`Email: ${email}\nPassword: ${password}`)) ? 'yes' : 'failed');
+    setTimeout(() => setCopied(null), 1600);
+  }
+  return (
+    <div role="group" aria-label="Sign-in details to share" className="mt-4 space-y-3 rounded-md bg-violet-tint px-4 py-3">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-body-md">
+        <dt className="text-ink-muted">Email</dt><dd className="break-all font-semibold">{email}</dd>
+        <dt className="text-ink-muted">Password</dt><dd className="break-all font-mono">{password}</dd>
+      </dl>
+      <p className="text-small text-ink-muted">Copy it now: the password can&apos;t be shown again after you leave this page.</p>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button size="sm" onClick={copy}><Icon name="copy" size={14} />{copied === 'yes' ? 'Copied' : 'Copy email and password'}</Button>
+        <Button variant="secondary" size="sm" onClick={onDone}>Done</Button>
+        {copied === 'failed' ? <span role="alert" className="text-small text-danger-ink">Copy blocked by the browser. Select the text instead.</span> : null}
+      </div>
+    </div>
+  );
+}
+
+function PasswordDialog({ mode, scoutEmail, busy, error, onClose, onSubmit }: {
+  mode: 'create' | 'reset'; scoutEmail: string | null; busy: boolean; error: string; onClose: () => void; onSubmit: (email: string, password: string) => Promise<boolean>;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   function submit(e: FormEvent) {
     e.preventDefault();
-    void onSubmit(email.trim(), password);
+    void onSubmit(scoutEmail || email.trim(), password);
   }
   return (
     <Dialog open onClose={onClose} title={mode === 'create' ? 'Create sign-in' : 'Reset password'}>
       <form onSubmit={submit} className="space-y-4">
-        {mode === 'create' ? <Field label="Email" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} /> : null}
+        {mode !== 'create' ? null : scoutEmail ? (
+          <p className="text-body-md text-ink-muted">The scout signs in with <span className="font-semibold text-ink">{scoutEmail}</span>, the email in their details.</p>
+        ) : <Field label="Email" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />}
         <Field label={mode === 'create' ? 'Password' : 'New password'} type="text" required minLength={12} maxLength={200} autoComplete="off"
           hint="At least 12 characters. Shown here so you can pass it on; the scout can change it in their Profile."
           value={password} onChange={(e) => setPassword(e.target.value)} />
