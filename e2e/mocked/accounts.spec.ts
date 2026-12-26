@@ -117,7 +117,7 @@ test('unsuspend says whether a report suspension is still in force', async ({ pa
     await page.goto(`/brands/${id}`);
     await page.getByRole('button', { name: 'Unsuspend' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Unsuspend' }).click();
-    await expect(page.getByRole('status')).toHaveText(text);
+    await expect(page.getByRole('main').getByRole('status')).toHaveText(text);
   }
 });
 

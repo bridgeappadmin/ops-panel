@@ -14,6 +14,8 @@ export default function config(phase: string): NextConfig {
     env: { NEXT_PUBLIC_API_URL: apiUrl },
     // next dev writes an AGENTS.md when it detects a coding agent; this repo doesn't keep one.
     agentRules: false,
+    // Tell coding agents when the installed Next.js has a known security advisory.
+    experimental: { agentUpgrade: 'security' },
     turbopack: {
       rules: { '*.css': { loaders: ['@tailwindcss/turbopack'], as: '*.css' } },
     },

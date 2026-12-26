@@ -102,7 +102,7 @@ test('scout page: funnel, brands, and disabling', async ({ page }) => {
   await expect(row).toContainText('Posted a campaign');
   await page.getByRole('button', { name: 'Disable' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Disable' }).click();
-  await expect(page.getByRole('status')).toHaveText('Scout disabled');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Scout disabled');
   await expect(page.getByRole('button', { name: 'Enable' })).toBeVisible();
   expect(calls.filter((c) => c.method() === 'PATCH').map((c) => c.postDataJSON())).toEqual([{ status: 'disabled' }]);
 });
@@ -128,7 +128,7 @@ test('brand page: Admin changes the scout with a reason', async ({ page }) => {
   await page.getByRole('radio', { name: /Ravi Kumar/ }).check();
   await page.getByLabel('Reason (optional)').fill('Brand forgot the code');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status')).toHaveText('Scout updated for this brand');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Scout updated for this brand');
   await expect(page.getByRole('link', { name: 'Ravi Kumar' })).toBeVisible();
   expect(calls.filter((c) => c.method() === 'PATCH').map((c) => c.postDataJSON())).toEqual([{ scoutId: 's1', reason: 'Brand forgot the code' }]);
 });

@@ -88,7 +88,7 @@ test('profile changes the password and catches a mismatch first', async ({ page 
   await expect(page.getByRole('main').getByRole('alert')).toHaveText('The new passwords don\'t match');
   await page.getByLabel('New password again').fill('new-password-1234');
   await page.getByRole('button', { name: 'Change password' }).click();
-  await expect(page.getByRole('status')).toHaveText('Password changed');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Password changed');
   expect(calls.filter((c) => c.method() === 'POST').map((c) => c.postDataJSON())).toEqual([{ currentPassword: 'old-password-123', password: 'new-password-1234' }]);
 });
 
@@ -160,7 +160,7 @@ test('scout page: Admin creates a sign-in and corrects a shift in Indian time', 
   await page.getByLabel('Start').fill('08:45');
   await page.getByLabel('Note (optional)').fill('Forgot to tap');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Shift corrected' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'Shift corrected' })).toBeVisible();
 
   const bodies = calls.filter((c) => c.method() !== 'GET').map((c) => c.postDataJSON());
   expect(bodies).toEqual([
