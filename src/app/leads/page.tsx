@@ -30,7 +30,7 @@ function Leads() {
   const linkedImport = params.get('import') ?? '';
   const scouts = useActiveScouts();
   const [typed, setTyped] = useState('');
-  const [query, setQuery] = useState({ search: '', status: '' as '' | LeadStatus, scout: linkedScout, action: '' as '' | LeadAction, import: linkedImport, page: 1 });
+  const [query, setQuery] = useState({ search: '', status: '' as '' | LeadStatus, scout: linkedScout, action: '' as '' | LeadAction, source: '' as '' | Lead['source'], import: linkedImport, page: 1 });
   const [data, setData] = useState<LeadListResponse | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -45,7 +45,7 @@ function Leads() {
 
   const load = useCallback(() => {
     const p = new URLSearchParams({ page: String(query.page), limit: String(PAGE_SIZE) });
-    for (const k of ['search', 'status', 'scout', 'action', 'import'] as const) if (query[k]) p.set(k, query[k]);
+    for (const k of ['search', 'status', 'scout', 'action', 'source', 'import'] as const) if (query[k]) p.set(k, query[k]);
     return api<LeadListResponse>(`/admin/scout-leads?${p}`);
   }, [query]);
 
@@ -99,6 +99,15 @@ function Leads() {
               <option value="call">Call</option>
             </select>
           </div>
+          <div>
+            <label htmlFor="lead-filter-source" className="mb-1.5 block text-small-sb text-ink">Added by</label>
+            <select id="lead-filter-source" value={query.source} onChange={(e) => change({ source: e.target.value as '' | Lead['source'] })} className={`${SELECT} sm:w-40`}>
+              <option value="">Anyone</option>
+              <option value="scout">Scouts</option>
+              <option value="manual">Admins</option>
+              <option value="import">Excel import</option>
+            </select>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2.5">
         <Link href="/leads/import" className="inline-flex h-11 items-center gap-2 rounded-md border border-line-strong bg-white px-4.5 text-body-sb text-ink outline-violet hover:bg-cloud focus-visible:outline-2 focus-visible:outline-offset-2">
@@ -143,7 +152,7 @@ function Leads() {
         ) : null}
 
         {data === null ? (error ? null : <div className="space-y-3 p-5"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-2/3" /></div>) : rows.length === 0 ? (
-          <p className="px-5 py-14 text-center text-ink-muted">{query.search || query.status || query.scout || query.action || query.import ? 'No leads match.' : 'No leads yet. Add the first one.'}</p>
+          <p className="px-5 py-14 text-center text-ink-muted">{query.search || query.status || query.scout || query.action || query.source || query.import ? 'No leads match.' : 'No leads yet. Add the first one.'}</p>
         ) : (
           <>
             <Table>
@@ -176,6 +185,7 @@ function LeadRow({ l, picked, onPick }: { l: Lead; picked: boolean; onPick: () =
         <Link href={`/leads/${l._id}`} className="block text-ink hover:text-violet-pressed">
           <span className="flex items-center gap-2 font-semibold">{l.name}{l.priority === 'high' ? <Pill label="High" tone="danger" /> : null}</span>
           <span className="block text-small text-ink-muted">{[l.kind === 'location' ? 'Place' : 'Brand', where].filter(Boolean).join(' · ')}</span>
+          {l.source === 'scout' ? <span className="block text-small text-ink-muted">Added by {l.addedBy?.name ?? 'a scout'}</span> : null}
         </Link>
       </Td>
       <Td>{ACTION_LABEL[l.action]}</Td>

@@ -6,7 +6,7 @@ const lead = (over: Partial<Lead> = {}): Lead => ({
   _id: 'l1', name: 'Third Wave Coffee', kind: 'brand', action: 'visit', priority: 'normal', contactName: 'Priya', phone: '+91 98765 43210',
   email: null, address: '12th Main', area: 'Indiranagar', city: 'Bengaluru', lat: 12.9784, lng: 77.6408, notes: 'Ask for the manager',
   dueDate: null, assignedTo: RAVI, assignedAt: '2026-12-18T05:00:00.000Z', status: 'new', followUpAt: null, convertedAt: null, convertedBy: null, brandId: null, activityCount: 0,
-  lastActivityAt: null, lastOutcome: null, source: 'manual', importId: null, createdAt: '2026-12-18T04:00:00.000Z', ...over,
+  lastActivityAt: null, lastOutcome: null, source: 'manual', addedBy: null, importId: null, createdAt: '2026-12-18T04:00:00.000Z', ...over,
 });
 const activity = (over: Partial<LeadActivity> = {}): LeadActivity => ({
   _id: 'a1', leadId: 'l1', scout: RAVI, kind: 'visit', outcome: 'interested', note: 'Owner keen', followUpAt: null,
@@ -167,4 +167,74 @@ test('the lead page is admin only, and a scout can\'t open it', async ({ page })
   await signIn(page, { role: 'scout' });
   await page.goto('/leads');
   await expect(page).toHaveURL('/field');
+});
+
+test('a scout adds a lead with the phone\'s location, then edits it', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 12.9785, longitude: 77.6409, accuracy: 20 });
+  let mine = lead({ name: 'Corner Cafe', source: 'scout', notes: null });
+  const calls = await mockApi(page, {
+    'GET /scout/leads': () => ok(myLeads([])),
+    'POST /scout/leads': () => ok({ lead: mine, duplicate: null }),
+    'GET /scout/leads/l1': () => ok({ lead: mine, activities: [], canEdit: true }),
+    'PATCH /scout/leads/l1': () => { mine = { ...mine, notes: 'Ask for Priya' }; return ok({ lead: mine, canEdit: true }); },
+  });
+  await signIn(page, { role: 'scout', name: 'Ravi Kumar' });
+  await page.goto('/field/leads');
+  await page.getByRole('link', { name: 'Add lead' }).click();
+  await expect(page).toHaveURL('/field/leads/new');
+  // The admin's fields aren't offered.
+  await expect(page.getByLabel('Name')).toBeVisible();
+  for (const label of ['Priority', 'Do by (optional)', 'Assign to scout']) await expect(page.getByLabel(label)).toHaveCount(0);
+
+  await page.getByLabel('Name').fill('Corner Cafe');
+  await page.getByRole('button', { name: 'Use my current location' }).click();
+  await expect(page.getByText('12.9785, 77.6409')).toBeVisible();
+  await page.getByRole('button', { name: 'Add lead' }).click();
+  await expect(page).toHaveURL('/field/leads/l1');
+  const body = calls.find((c) => c.method() === 'POST')?.postDataJSON();
+  expect(body).toMatchObject({ name: 'Corner Cafe', kind: 'brand', action: 'visit', lat: 12.9785, lng: 77.6409 });
+  for (const k of ['priority', 'dueDate', 'assignedTo']) expect(body).not.toHaveProperty(k);
+
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  await page.getByLabel('Notes (optional)').fill('Ask for Priya');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Lead updated');
+  await expect(page.getByText('Ask for Priya')).toBeVisible();
+});
+
+test('adding a place already on the scout\'s list links to it, and one in the system is refused', async ({ page }) => {
+  let taken = false;
+  await mockApi(page, {
+    'POST /scout/leads': () => taken ? fail(400, 'This place is already in our system. Talk to your Tazmify contact about it.') : ok({ lead: null, duplicate: { _id: 'l9', name: 'Corner Cafe' } }),
+  });
+  await signIn(page, { role: 'scout', name: 'Ravi Kumar' });
+  await page.goto('/field/leads/new');
+  await page.getByLabel('Name').fill('corner cafe');
+  await page.getByRole('button', { name: 'Add lead' }).click();
+  await expect(page.getByRole('link', { name: 'Corner Cafe' })).toHaveAttribute('href', '/field/leads/l9');
+  taken = true;
+  await page.getByRole('button', { name: 'Add lead' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('already in our system');
+  await expect(page.getByRole('link', { name: 'Corner Cafe' })).toHaveCount(0);
+});
+
+test('a scout can\'t edit a lead an admin gave them', async ({ page }) => {
+  await mockApi(page, { 'GET /scout/leads/l1': () => ok({ lead: lead(), activities: [], canEdit: false }) });
+  await signIn(page, { role: 'scout', name: 'Ravi Kumar' });
+  await page.goto('/field/leads/l1');
+  await expect(page.getByRole('button', { name: 'Log visit' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+});
+
+test('an admin sees who added a lead and filters to the scouts\' own', async ({ page }) => {
+  const calls = await mockApi(page, {
+    'GET /admin/scouts': () => ok(scoutList),
+    'GET /admin/scout-leads': () => ok({ leads: [lead({ source: 'scout', addedBy: RAVI })], total: 1, page: 1, limit: 50, counts: { new: 1 } }),
+  });
+  await signIn(page);
+  await page.goto('/leads');
+  await expect(page.getByText('Added by Ravi Kumar')).toBeVisible();
+  await page.getByLabel('Added by').selectOption('scout');
+  await expect.poll(() => calls.some((c) => new URL(c.url()).searchParams.get('source') === 'scout')).toBe(true);
 });

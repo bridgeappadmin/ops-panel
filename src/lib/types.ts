@@ -414,7 +414,9 @@ export interface Lead {
   activityCount: number;
   lastActivityAt: string | null;
   lastOutcome: ActivityOutcome | null;
-  source: 'manual' | 'import';
+  source: 'manual' | 'import' | 'scout';
+  /** The scout who added it, for source 'scout'. Admin answers only. */
+  addedBy: { _id: string; name: string; code: string } | null;
   importId: string | null;
   createdAt: string;
 }
@@ -436,7 +438,7 @@ export interface LeadActivity {
 /** `GET /admin/scout-leads` */
 export interface LeadListResponse { leads: Lead[]; total: number; page: number; limit: number; counts: Partial<Record<LeadStatus, number>> }
 /** `GET /admin/scout-leads/:id` and `GET /scout/leads/:id` */
-export interface LeadDetail { lead: Lead; activities: LeadActivity[]; brand?: { _id: string; name: string | null; username: string | null } | null }
+export interface LeadDetail { lead: Lead; activities: LeadActivity[]; /** Scout's own view: they may still edit it. */ canEdit?: boolean; brand?: { _id: string; name: string | null; username: string | null } | null }
 /** `POST` and `PATCH /admin/scout-leads`: '' or null clears an optional field on edit. */
 export interface LeadInput {
   name?: string;
@@ -457,6 +459,8 @@ export interface LeadInput {
   followUpAt?: string | null;
   assignedTo?: string;
 }
+/** `POST /scout/leads`: the new lead, or the one already on the scout's list for the same place. */
+export interface AddedLead { lead: Lead | null; duplicate: { _id: string; name: string } | null }
 /** `GET /scout/leads?list=` */
 export interface MyLeads { bucket: LeadBucket; leads: Lead[]; counts: Record<LeadBucket, number> }
 /** `POST /scout/leads/:id/activity` */

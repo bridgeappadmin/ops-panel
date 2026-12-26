@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { MapsLinkField } from '@/components/MapsLinkField';
-import { Button, Card, Field } from '@/components/ui';
+import { Button, Card, Field, Icon } from '@/components/ui';
 import { api } from '@/lib/api';
+import { locate } from '@/lib/fieldPhoto';
 import { istDayOf, istMorning } from '@/lib/leads';
 import { parseCoords } from '@/lib/offerForm';
 import type { Lead, LeadAction, LeadInput, LeadKind, LeadPriority, ScoutListResponse, ScoutWithCounts } from '@/lib/types';
@@ -34,11 +35,13 @@ const fromLead = (l?: Lead): Values => ({
 
 /**
  * Add or edit a lead. Blank optional fields are sent as '' (or null), which the server ignores on create and clears
- * on edit, so one body serves both. `scouts` shows the assign picker (create only).
+ * on edit, so one body serves both. `scouts` shows the assign picker (create only). `field` is the scout's own form:
+ * no priority or due date (the admin's), and the pin can come from the phone.
  */
-export function LeadForm({ lead, scouts, submitLabel, onSubmit, onCancel, footer }: {
+export function LeadForm({ lead, scouts, field = false, submitLabel, onSubmit, onCancel, footer }: {
   lead?: Lead;
   scouts?: ScoutWithCounts[] | null;
+  field?: boolean;
   submitLabel: string;
   onSubmit: (body: LeadInput) => Promise<void>;
   onCancel?: () => void;
@@ -48,7 +51,18 @@ export function LeadForm({ lead, scouts, submitLabel, onSubmit, onCancel, footer
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [manual, setManual] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [gpsError, setGpsError] = useState('');
   const set = <K extends keyof Values>(k: K, value: Values[K]) => setV((x) => ({ ...x, [k]: value }));
+
+  async function pinHere() {
+    setFinding(true);
+    setGpsError('');
+    try {
+      const fix = await locate();
+      set('coords', `${Number(fix.lat.toFixed(6))}, ${Number(fix.lng.toFixed(6))}`);
+    } catch (e) { setGpsError((e as Error).message); } finally { setFinding(false); }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -56,11 +70,11 @@ export function LeadForm({ lead, scouts, submitLabel, onSubmit, onCancel, footer
     const pin = v.coords.trim() ? parseCoords(v.coords) : null;
     if (v.coords.trim() && !pin) { setError('Enter the pin as "lat, lng", for example 12.9716, 77.5946'); return; }
     const body: LeadInput = {
-      name: v.name.trim(), kind: v.kind, action: v.action, priority: v.priority,
+      name: v.name.trim(), kind: v.kind, action: v.action,
       contactName: v.contactName.trim(), phone: v.phone.trim(), email: v.email.trim(), address: v.address.trim(),
       area: v.area.trim(), city: v.city.trim(), notes: v.notes.trim(),
       lat: pin?.lat ?? null, lng: pin?.lng ?? null,
-      dueDate: v.dueDate ? istMorning(v.dueDate) : null,
+      ...(!field && { priority: v.priority, dueDate: v.dueDate ? istMorning(v.dueDate) : null }),
       ...(v.assignedTo && { assignedTo: v.assignedTo }),
     };
     setBusy(true);
@@ -87,9 +101,9 @@ export function LeadForm({ lead, scouts, submitLabel, onSubmit, onCancel, footer
           {text('name', 'Name', { required: true, minLength: 2, maxLength: 120, className: 'sm:col-span-2', placeholder: 'Third Wave Coffee, Indiranagar' })}
           {choice('lead-kind', 'Kind', v.kind, [['brand', 'Brand'], ['location', 'Place']], (x) => set('kind', x))}
           {choice('lead-action', 'What to do', v.action, [['visit', 'Visit'], ['call', 'Call']], (x) => set('action', x))}
-          {choice('lead-priority', 'Priority', v.priority, [['normal', 'Normal'], ['high', 'High']], (x) => set('priority', x))}
-          {text('dueDate', 'Do by (optional)', { type: 'date' })}
-          {text('notes', 'Notes for the scout (optional)', { area: true, maxLength: 1000, className: 'sm:col-span-2', placeholder: 'Who to ask for, what to pitch…' })}
+          {field ? null : choice('lead-priority', 'Priority', v.priority, [['normal', 'Normal'], ['high', 'High']], (x) => set('priority', x))}
+          {field ? null : text('dueDate', 'Do by (optional)', { type: 'date' })}
+          {text('notes', field ? 'Notes (optional)' : 'Notes for the scout (optional)', { area: true, maxLength: 1000, className: 'sm:col-span-2', placeholder: 'Who to ask for, what to pitch…' })}
         </div>
       </Card>
       <Card>
@@ -103,12 +117,18 @@ export function LeadForm({ lead, scouts, submitLabel, onSubmit, onCancel, footer
           {text('city', 'City (optional)', { maxLength: 60 })}
         </div>
         <div className="mt-5 space-y-3">
+          {field ? (
+            <div className="space-y-2">
+              <Button variant="secondary" loading={finding} onClick={pinHere}><Icon name="mapPin" size={16} />Use my current location</Button>
+              {gpsError ? <p role="alert" className="text-small text-danger-ink">{gpsError}</p> : null}
+            </div>
+          ) : null}
           <MapsLinkField coords={v.coords} onPlace={(p) => set('coords', `${p.lat}, ${p.lng}`)} />
           <button type="button" aria-expanded={manual} className="text-small-sb text-violet-pressed hover:underline" onClick={() => setManual((m) => !m)}>
             {v.coords ? 'Edit or clear the pin' : 'Enter coordinates instead'}
           </button>
           {manual ? text('coords', 'Pin (lat, lng)', { placeholder: '12.9716, 77.5946', hint: 'Leave empty for no pin.' }) : null}
-          <p className="text-caption text-ink-muted">With a pin, the scout gets directions and you see how far from it each visit was logged.</p>
+          <p className="text-caption text-ink-muted">{field ? 'Only use your location if you are at the place now. The pin gives you directions later.' : 'With a pin, the scout gets directions and you see how far from it each visit was logged.'}</p>
         </div>
       </Card>
       {scouts !== undefined ? (
@@ -123,7 +143,7 @@ export function LeadForm({ lead, scouts, submitLabel, onSubmit, onCancel, footer
       <div className="flex flex-wrap justify-end gap-2.5">
         {footer}
         {onCancel ? <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button> : null}
-        <Button type="submit" loading={busy}>{submitLabel}</Button>
+        <Button type="submit" loading={busy} disabled={finding}>{submitLabel}</Button>
       </div>
     </form>
   );

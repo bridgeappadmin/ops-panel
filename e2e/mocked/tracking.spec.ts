@@ -53,7 +53,7 @@ test('the live board shows today\'s visits, calls, last update and route, and th
 const lead = (over: Partial<Lead> = {}): Lead => ({
   _id: 'l1', name: 'Blue Tokai', kind: 'brand', action: 'visit', priority: 'normal', contactName: null, phone: null, email: null, address: null,
   area: null, city: null, lat: null, lng: null, notes: null, dueDate: null, assignedTo: RAVI, assignedAt: null, status: 'in_progress', followUpAt: null,
-  convertedAt: null, convertedBy: null, brandId: null, activityCount: 1, lastActivityAt: null, lastOutcome: null, source: 'manual', importId: null,
+  convertedAt: null, convertedBy: null, brandId: null, activityCount: 1, lastActivityAt: null, lastOutcome: null, source: 'manual', addedBy: null, importId: null,
   createdAt: '2026-12-18T04:00:00.000Z', ...over,
 });
 

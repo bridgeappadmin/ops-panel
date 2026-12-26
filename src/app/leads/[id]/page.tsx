@@ -113,7 +113,7 @@ function LeadView() {
                 Converted {formatIstDateTime(lead.convertedAt)}{lead.convertedBy ? `, ${CONVERTED_BY[lead.convertedBy]}` : ''}
               </p>
             ) : null}
-            <p className="text-caption text-ink-muted">Added {formatIstDateTime(lead.createdAt)}{lead.source === 'import' ? ' from a file' : ''}</p>
+            <p className="text-caption text-ink-muted">Added {formatIstDateTime(lead.createdAt)}{lead.source === 'import' ? ' from a file' : lead.source === 'scout' ? ` by ${lead.addedBy?.name ?? 'a scout'} (scout)` : ''}</p>
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Button variant="secondary" size="sm" onClick={() => { setNotice(''); setEditing(true); }}>Edit</Button>

@@ -15,7 +15,7 @@ const LISTS: { value: LeadBucket; label: string }[] = [
   { value: 'done', label: 'Done' },
 ];
 const EMPTY: Record<LeadBucket, string> = {
-  todo: 'Nothing to do. New leads show up here when they are assigned to you.',
+  todo: 'Nothing to do. New leads show up here when they are assigned to you, or add one you found.',
   follow_up: 'No follow-ups. Pick "Follow up" when you log a visit or call to plan one.',
   done: 'Nothing finished yet.',
 };
@@ -47,6 +47,9 @@ function Leads() {
   const shown = data?.bucket === list ? data : null;
   return (
     <div className="space-y-4">
+      <Link href="/field/leads/new" className="flex h-12 items-center justify-center gap-2 rounded-md bg-violet px-4.5 text-body-sb text-white shadow-violet outline-violet hover:bg-violet-pressed focus-visible:outline-2 focus-visible:outline-offset-2">
+        <Icon name="plus" size={18} />Add lead
+      </Link>
       <div className="border-b border-line">
         <Tabs label="Lists" value={list} onChange={setList}
           options={LISTS.map((l) => ({ value: l.value, label: data ? `${l.label} (${data.counts[l.value]})` : l.label }))} />

@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FieldShell } from '@/components/FieldShell';
 import { LeadActivityList } from '@/components/LeadActivityList';
+import { LeadForm } from '@/components/LeadForm';
 import { Button, Card, Field, Icon, Pill, Skeleton } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatDay } from '@/lib/format';
@@ -22,6 +23,7 @@ function LeadView() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [logging, setLogging] = useState<ActivityKind | null>(null);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -33,6 +35,19 @@ function LeadView() {
   if (!data) return <Skeleton className="h-56 w-full" />;
   const { lead, activities } = data;
   const maps = leadMapsUrl(lead);
+
+  if (editing) {
+    return (
+      <LeadForm field lead={lead} submitLabel="Save" onCancel={() => setEditing(false)}
+        onSubmit={async (body) => {
+          const r = await api<{ lead: Lead; canEdit: boolean }>(`/scout/leads/${id}`, { method: 'PATCH', body });
+          setData({ ...data, lead: r.lead, canEdit: r.canEdit });
+          setEditing(false);
+          setNotice('Lead updated');
+          window.scrollTo({ top: 0 });
+        }} />
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -67,6 +82,7 @@ function LeadView() {
             </a>
           ) : null}
         </div>
+        {data.canEdit && !logging ? <Button variant="secondary" size="sm" onClick={() => { setNotice(''); setEditing(true); }}>Edit details</Button> : null}
       </Card>
 
       {logging ? (
