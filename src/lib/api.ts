@@ -42,9 +42,14 @@ async function request(path: string, { method = 'GET', body }: Init = {}): Promi
 
 const json = (res: Response) => res.json().catch(() => { throw new ApiError(FALLBACK, res.status); });
 
-/** An `/admin/*` call. Answers the envelope's `data`. */
+/**
+ * An `/admin/*` or `/scout/*` call. Answers the envelope's `data`. The server moves a reply's `msg` ("Visit logged")
+ * out of `data` into the envelope's `message`; it is put back here, so callers read `msg` as the services return it.
+ */
 export async function api<T>(path: string, init?: Init): Promise<T> {
-  return (await json(await request(path, init))).data as T;
+  const { data, message } = await json(await request(path, init));
+  const isObject = data && typeof data === 'object' && !Array.isArray(data);
+  return (isObject && typeof message === 'string' ? { ...data, msg: message } : data) as T;
 }
 
 /** A file download (the report CSV), with the same auth and 401 handling as `api`. */

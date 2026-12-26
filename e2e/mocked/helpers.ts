@@ -56,8 +56,12 @@ export async function mockApi(page: Page, routes: Routes): Promise<Request[]> {
   return calls;
 }
 
-/** The `/admin/*` envelope. */
-export const ok = (data: unknown): Reply => ({ json: { success: true, statusCode: 200, data } });
+/** The `/admin/*` envelope. As the server does (error-handler.middleware.ts), `msg` moves out of `data` into `message`. */
+export const ok = (data: unknown): Reply => {
+  if (!data || typeof data !== 'object' || !('msg' in data)) return { json: { success: true, statusCode: 200, data } };
+  const { msg, ...rest } = data;
+  return { json: { success: true, statusCode: 200, data: rest, message: msg } };
+};
 /** The server's error body (error-handler.middleware.ts). */
 export const fail = (status: number, message: string): Reply => ({ status, json: { success: false, statusCode: status, message } });
 
