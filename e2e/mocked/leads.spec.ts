@@ -65,7 +65,7 @@ test('the list filters by the linked scout and bulk-assigns the picked leads', a
   await expect(page.getByText('2 selected')).toBeVisible();
   await page.getByLabel('Assign to').selectOption('s1');
   await page.getByRole('button', { name: 'Assign', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('2 leads assigned to Ravi Kumar');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('2 leads assigned to Ravi Kumar');
   expect(calls.find((c) => c.method() === 'POST')?.postDataJSON()).toEqual({ leadIds: ['l1', 'l2'], scoutId: 's1' });
 });
 
@@ -88,7 +88,7 @@ test('a lead page shows the history, flags a far visit, and sets a follow-up', a
   await expect(save).toBeDisabled();
   await page.getByLabel('Follow up on').fill('2026-12-30');
   await save.click();
-  await expect(page.getByRole('status')).toHaveText('Lead updated');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Lead updated');
   expect(calls.find((c) => c.method() === 'PATCH')?.postDataJSON()).toEqual({ status: 'follow_up', followUpAt: '2026-12-30T04:30:00.000Z' });
 });
 
@@ -118,7 +118,7 @@ test('a scout sees their lists and logs a call with a follow-up', async ({ page 
   await page.getByLabel('Follow up on').fill('2026-12-30');
   await page.getByLabel('Note (optional)').fill('Call after Christmas');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status')).toHaveText('Call logged');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Call logged');
   await expect(page.getByText('Call after Christmas')).toBeVisible();
   expect(calls.find((c) => c.method() === 'POST')?.postDataJSON()).toEqual({ kind: 'call', outcome: 'follow_up', note: 'Call after Christmas', followUpAt: '2026-12-30T04:30:00.000Z' });
 });
@@ -136,7 +136,7 @@ test('a visit sends the phone\'s location', async ({ page, context }) => {
   await expect(page.getByText('Location found (±20 m)')).toBeVisible();
   await page.getByLabel(/Interested/).check();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status')).toHaveText('Visit logged');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Visit logged');
   await expect(page.getByText('14 m from the pin')).toBeVisible();
   expect(calls.find((c) => c.method() === 'POST')?.postDataJSON()).toEqual({ kind: 'visit', outcome: 'interested', lat: 12.9785, lng: 77.6409, accuracyM: 20 });
 });

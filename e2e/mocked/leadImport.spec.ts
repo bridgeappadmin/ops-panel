@@ -57,15 +57,15 @@ test('an admin previews a CSV, imports the good rows with a fallback scout, then
   await page.getByLabel('Rows with no scout code go to').selectOption('s1');
   await page.getByRole('button', { name: 'Import 2 leads' }).click();
 
-  await expect(page.getByRole('status')).toContainText('2 leads imported (1 with problems and 1 duplicates left out)');
+  await expect(page.getByRole('main').getByRole('status')).toContainText('2 leads imported (1 with problems and 1 duplicates left out)');
   await expect(page.getByRole('link', { name: 'See them' })).toHaveAttribute('href', '/leads?import=i1');
   const commit = calls.find((c) => c.url().endsWith('/scout-leads/import'))?.postDataJSON();
   expect(commit).toMatchObject({ fileName: 'december.csv', skipDuplicates: true, assignTo: 's1' });
   expect(commit.rows).toHaveLength(4);
 
-  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('main').getByRole('status').getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Undo import' }).click();
-  await expect(page.getByRole('status')).toHaveText('2 leads removed');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('2 leads removed');
   await expect(page.getByRole('cell', { name: 'Undone' })).toBeVisible();
 });
 

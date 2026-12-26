@@ -73,7 +73,7 @@ test('an admin links a lead to its brand account by hand, which shows it convert
   await page.goto('/leads/l1');
   await page.getByLabel('Find the brand').fill('blue');
   await page.getByRole('button', { name: /Blue Tokai Coffee/ }).click();
-  await expect(page.getByRole('status')).toHaveText('Brand linked and lead marked converted');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('Brand linked and lead marked converted');
   expect(calls.find((c) => c.method() === 'POST')?.postDataJSON()).toEqual({ brandId: 'b1' });
   await expect(page.getByRole('link', { name: 'Blue Tokai Coffee' })).toHaveAttribute('href', '/brands/b1');
   await expect(page.getByTestId('converted')).toHaveText('Converted 19 Dec, 10:30 AM, marked by an admin');
